@@ -26,6 +26,30 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../assets/style.css">
+<style id="responsive-critical">
+/* 반응형 핵심 규칙을 첫 HTML에 직접 포함 (전체 규칙은 assets/style.css) */
+@media (max-width:620px){
+  body{font-size:16.5px;padding-bottom:58px}
+  .paper{padding:0 16px}
+  .mobile-bar{display:flex}
+  .nav{font-size:12px;gap:2px 7px}
+  .nav .nav-ext{display:none}
+  .fact-list{grid-template-columns:repeat(4,1fr)}
+  .home-sub{display:none}
+  .question{font-size:clamp(26px,7.4vw,34px)}
+  .guess-input{font-size:17px}
+  .btn-primary{min-height:50px}
+  .hub-grid,.loop-grid{grid-template-columns:1fr}
+  .ins-stats,.report-stats{grid-template-columns:1fr 1fr}
+  .table-scroll{overflow-x:auto}
+  .chart{max-width:100%}
+  .alt-table,.report-all-table{min-width:560px}
+  .shot-grid{grid-template-columns:1fr}
+}
+@media (min-width:621px){
+  .shot-grid{grid-template-columns:repeat(4,1fr)}
+}
+</style>
 <meta name="generator" content="build_site.py">
 </head>
 <body class="page page-about">
@@ -110,7 +134,7 @@
 
   <section class="reveal-section">
     <h3><span class="sec-no">6</span> 내 기록과 문제가 생겼을 때</h3>
-    <p class="list-sub">계정·쿠키·분석 도구가 없습니다. 게임 기록은 이 브라우저의 저장소(localStorage)에만 남습니다. 저장소를 쓸 수 없거나 가득 차면 화면 위에 "이 브라우저에서는 기록이 저장되지 않아요" 안내가 뜨고, 게임은 그대로 진행됩니다. 문제 데이터를 불러오지 못하거나 느려도 재시도 버튼이 있는 안내 배너가 뜨고 첫 화면에 내장된 오늘의 문제로 계속할 수 있습니다. 검색 결과가 없으면 추천 검색어와 함께 빈 결과 안내가 나옵니다.</p>
+    <p class="list-sub">실제 화면(모바일 390×844 화면 캡처·오류/느린 응답/빈 결과/저장소 안내 화면)은 <a href="../index.html#home-evidence">홈 「실제 화면」 섹션</a>과 <code>docs/screenshots/</code>에 있습니다. 계정·쿠키·분석 도구가 없습니다. 게임 기록은 이 브라우저의 저장소(localStorage)에만 남습니다. 저장소를 쓸 수 없거나 가득 차면 화면 위에 "이 브라우저에서는 기록이 저장되지 않아요" 안내가 뜨고, 게임은 그대로 진행됩니다. 문제 데이터를 불러오지 못하거나 느려도 재시도 버튼이 있는 안내 배너가 뜨고 첫 화면에 내장된 오늘의 문제로 계속할 수 있습니다. 검색 결과가 없으면 추천 검색어와 함께 빈 결과 안내가 나옵니다.</p>
     <div class="stats-box" id="stats-box">아직 기록이 없습니다.</div>
     <p><button class="btn-secondary" id="reset-stats" type="button">이 브라우저의 기록 지우기</button> <span class="share-note" id="reset-note" role="status"></span></p>
   </section>

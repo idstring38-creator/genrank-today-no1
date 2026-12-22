@@ -26,6 +26,30 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="../assets/style.css">
+<style id="responsive-critical">
+/* 반응형 핵심 규칙을 첫 HTML에 직접 포함 (전체 규칙은 assets/style.css) */
+@media (max-width:620px){
+  body{font-size:16.5px;padding-bottom:58px}
+  .paper{padding:0 16px}
+  .mobile-bar{display:flex}
+  .nav{font-size:12px;gap:2px 7px}
+  .nav .nav-ext{display:none}
+  .fact-list{grid-template-columns:repeat(4,1fr)}
+  .home-sub{display:none}
+  .question{font-size:clamp(26px,7.4vw,34px)}
+  .guess-input{font-size:17px}
+  .btn-primary{min-height:50px}
+  .hub-grid,.loop-grid{grid-template-columns:1fr}
+  .ins-stats,.report-stats{grid-template-columns:1fr 1fr}
+  .table-scroll{overflow-x:auto}
+  .chart{max-width:100%}
+  .alt-table,.report-all-table{min-width:560px}
+  .shot-grid{grid-template-columns:1fr}
+}
+@media (min-width:621px){
+  .shot-grid{grid-template-columns:repeat(4,1fr)}
+}
+</style>
 <meta name="generator" content="build_site.py">
 </head>
 <body class="page page-insights">

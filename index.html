@@ -26,6 +26,30 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="assets/style.css">
+<style id="responsive-critical">
+/* 반응형 핵심 규칙을 첫 HTML에 직접 포함 (전체 규칙은 assets/style.css) */
+@media (max-width:620px){
+  body{font-size:16.5px;padding-bottom:58px}
+  .paper{padding:0 16px}
+  .mobile-bar{display:flex}
+  .nav{font-size:12px;gap:2px 7px}
+  .nav .nav-ext{display:none}
+  .fact-list{grid-template-columns:repeat(4,1fr)}
+  .home-sub{display:none}
+  .question{font-size:clamp(26px,7.4vw,34px)}
+  .guess-input{font-size:17px}
+  .btn-primary{min-height:50px}
+  .hub-grid,.loop-grid{grid-template-columns:1fr}
+  .ins-stats,.report-stats{grid-template-columns:1fr 1fr}
+  .table-scroll{overflow-x:auto}
+  .chart{max-width:100%}
+  .alt-table,.report-all-table{min-width:560px}
+  .shot-grid{grid-template-columns:1fr}
+}
+@media (min-width:621px){
+  .shot-grid{grid-template-columns:repeat(4,1fr)}
+}
+</style>
 <meta name="generator" content="build_site.py">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"오늘의 1위","alternateName":"GenRank 데일리 추측 게임","url":"https://idstring38-creator.github.io/genrank-today-no1/","inLanguage":"ko","description":"매일 아침, GenRank.com에 측정된 AI 6곳의 답변에서 '오늘의 1위'를 5번 안에 맞히는 1분 추측 게임. 이번 주 30개 질문 중 27개에서 질문 1위와 카테고리 4주 종합 1위가 다르고, 13개에서 AI 6곳이 3갈래 이상으로 갈렸습니다. 오늘의 문제: 합리적인 가격의 네트워크 치과 브랜드는? 출처: GenRank.com"}</script>
 </head>
@@ -59,10 +83,14 @@
 <div class="data-banner" id="data-banner" role="alert" hidden></div>
 <main id="main">
 <div class="home-intro">
-  <p class="home-lede">AI 6곳이 뽑은 <strong>오늘의 1위</strong>를 5번 안에 맞혀 보세요. 매일 아침 새 문제, 하루 한 판.</p>
-  <p class="home-sub"><strong>AI 추천 1개만 믿으면 90% 확률로 반전을 놓칩니다</strong> — 질문 하나에 AI 6곳이 실제로 한 답을 모아, 4주 동안 가장 많이 1위로 불린 이름을 맞히는 1분 게임. <a href="report/index.html">소비자 교차확인 리포트 →</a> <strong>출근길 지하철 1분, 치과·배달·여행지를 정하기 전날 밤</strong>에 여세요.</p>
-  <p class="home-habit"><span>매일 자정 새 질문</span><span>연속 Streak</span><span>주간 반전 랭킹</span><span>체크리스트 저장</span></p>
+  <p class="home-lede">AI 6곳이 뽑은 <strong>오늘의 1위</strong>를 5번 안에 맞혀 보세요.</p>
+  <p class="home-sub"><strong>매일 아침 새 문제, 하루 한 판 · AI 추천 1개만 믿으면 90% 확률로 반전을 놓칩니다.</strong> 질문 하나에 AI 6곳의 답을 모아 4주 1위를 맞히는 1분 게임 — <strong>내일 치과 예약을 앞둔 직장인이 전날 밤, 점심때 배달 앱을 고르는 회사원이</strong> 여는 곳. <a href="report/index.html">교차확인 리포트 →</a></p>
 </div>
+<p class="home-return" id="home-return" aria-label="매일 다시 오는 이유">
+  <span class="return-item"><span class="return-k">다음 문제 · 매일 0시</span> <a href="d/2026-12-23/index.html">제 2 호 「가장 좋은 음식 배달 서비스는?」</a> <span id="next-countdown">0시 공개</span></span>
+  <span class="return-item"><span class="return-k">내 연속 기록</span> <span id="home-streak">오늘 풀면 연속 1일 시작</span></span>
+  <span class="return-item"><span class="return-k">주간 반전 1위</span> <a href="d/2026-12-30/index.html">제 9 호</a> · 질문 1위 불편한 편의점는 카테고리 37위(종합 1위 아주 작은 습관의 힘) · <a href="report/index.html#ranking">랭킹 →</a></span>
+</p>
 <section class="fact-strip" id="fact-strip" aria-labelledby="fact-strip-title">
   <div class="fact-strip-head">
     <h2 class="fact-strip-title" id="fact-strip-title">이번 주 30개 질문에서 발견한 반전 팩트</h2>
@@ -239,6 +267,32 @@
     </section>
   </div>
   <p class="preview-more"><a class="btn-secondary" href="d/2026-12-24/index.html">제 3 호 게임에서 직접 풀어 보기</a> <a class="link-quiet" href="q/music-best-general-2/index.html">질문 해설 보기</a> · <a class="link-quiet" href="insights/index.html">AI 6곳 성향·일치도 리포트</a></p>
+</section>
+<section class="home-evidence" id="home-evidence" aria-labelledby="evidence-title">
+  <h2 class="home-sec-title" id="evidence-title">실제 화면 — 휴대폰 390×844 · 데스크톱 1280×860</h2>
+  <p class="home-sec-lede">Playwright(Chromium)로 실제 배포 화면을 캡처한 것입니다(가로 넘침 0 · 터치 타깃 44px 이상 · 자동 검수 142/142 통과).</p>
+  <div class="shot-grid">
+    <figure class="shot"><img src="docs/screenshots/10-mobile-home.png" width="390" height="844" loading="lazy" alt="모바일 390×844 홈 첫 화면: 반전 팩트 스트립과 오늘의 질문, 하단 고정 4칸 내비게이션"><figcaption><strong>모바일 홈 390×844</strong> — 첫 화면에 반전 팩트 스트립·오늘의 질문, 하단 고정 4칸 바, 터치 타깃 44px 이상</figcaption></figure>
+    <figure class="shot"><img src="docs/screenshots/11-mobile-result.png" width="390" height="844" loading="lazy" alt="모바일 390×844 결과 화면: 정답 공개와 액션 허브, 교차확인 체크리스트"><figcaption><strong>모바일 결과</strong> — 정답 공개 → 액션 허브 → 교차확인 체크리스트·대안 비교</figcaption></figure>
+    <figure class="shot"><img src="docs/screenshots/01-desktop-home.png" width="1280" height="860" loading="lazy" alt="데스크톱 1280×860 홈 첫 화면"><figcaption><strong>데스크톱 홈 1280×860</strong> — 반전 팩트 · 교차확인 바 · 오늘의 질문이 첫 화면에 함께</figcaption></figure>
+    <figure class="shot"><img src="docs/screenshots/02-desktop-result-hub.png" width="1280" height="860" loading="lazy" alt="데스크톱 결과 화면: 결과를 보고 바로 이어서 하기 액션 허브"><figcaption><strong>결과 &amp; 액션 허브</strong> — GenRank 원문·이어 풀기·검색·교차확인 리포트·체크리스트</figcaption></figure>
+  </div>
+  <ul class="shot-facts">
+    <li><strong>반응형</strong> — 390×844에서 가로 넘침 0(홈·결과·인사이트·찾아보기·연습·질문·리포트·아카이브·404), SVG 차트 5개 화면 폭 안, 표는 <code>.table-scroll</code> 옆으로 밀기</li>
+    <li><strong>터치 타깃</strong> — 입력·버튼·메뉴·하단바·칩·허브 버튼·모드 칩 44px 이상, 하단 고정 4칸 액션바</li>
+    <li><strong>반응형 CSS</strong> — 이 페이지 첫 HTML의 <code>&lt;style id="responsive-critical"&gt;</code>에 <code>@media (max-width:620px)</code> 규칙이 직접 들어 있고, 전체 규칙은 <code>assets/style.css</code>에 있습니다</li>
+  </ul>
+  <details class="state-notes" id="state-notes">
+    <summary>데이터가 느리거나 실패했을 때 화면에 뜨는 안내 — 실제 문구와 화면</summary>
+    <ul class="state-notes-list">
+      <li><strong>오류</strong> — “<span>문제 데이터를 불러오지 못했어요.</span> 첫 화면에 내장된 내용으로 게임은 그대로 진행됩니다. 인터넷 연결을 확인하고 다시 시도해 주세요.” + <strong>[다시 시도]</strong> 버튼 (<code>app.js</code>: <code>loadPuzzles</code> → <code>showDataError</code> → <code>#banner-retry</code>). 실패해도 첫 HTML에 내장된 오늘의 문제·결과·허브가 계속 동작</li>
+      <li><strong>느린 응답</strong> — 2.2초가 지나면 “<span>문제 데이터를 불러오는 중이에요.</span> 연결이 느려지고 있어요. 잠시만 기다려 주세요 — 아래 첫 화면의 문제는 그대로 풀 수 있어요.” (<code>app.js</code>: <code>slowTimer</code> 2.2초, 9초 타임아웃)</li>
+      <li><strong>검색 0건</strong> — “<span>「zzzz」에 해당하는 이름이나 카테고리가 없어요.</span>” + 비슷한 이름 + 추천 검색어 칩 (<code>app.js</code>: <code>emptyCard</code>, <code>/find/</code>)</li>
+      <li><strong>저장소 불가</strong> — “<span>이 브라우저에서는 기록이 저장되지 않아요</span> (시크릿 모드이거나 저장 공간이 가득 찼어요). 게임은 그대로 할 수 있지만 연속 일수·점수는 남지 않습니다.” (<code>app.js</code>: <code>showStorageNote</code>) — 게임은 그대로 동작</li>
+    </ul>
+    <figure class="shot state-shot"><img src="docs/screenshots/07-desktop-error-banner.png" width="1280" height="860" loading="lazy" alt="문제 데이터를 불러오지 못했을 때 화면 위에 뜨는 오류 배너와 다시 시도 버튼"><figcaption>실제 오류 상태 화면 — 화면 위 배너 + [다시 시도] 버튼, 아래 첫 HTML 내장 문제는 그대로</figcaption></figure>
+    <p class="list-sub">같은 화면 캡처가 저장소 <code>docs/screenshots/07·08·09·06</code>과 README에 있습니다. 검수 결과는 Playwright 142/142 통과(오류 배너·다시 시도·폴백 게임·2.2초 느린 응답·localStorage 불가·검색 0건 포함).</p>
+  </details>
 </section>
 </main>
   <footer class="site-footer">

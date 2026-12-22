@@ -987,3 +987,57 @@ mark { background: var(--warn-bg); color: var(--ink); padding: 0 1px; }
   .nav .nav-ext { display: none; }
   .home-habit { font-size: 10.5px; }
 }
+
+/* ================================================================== */
+/* v4: 첫 화면 「매일 다시 오는 이유」 · 홈 실제 화면 · 상태 안내        */
+/* ================================================================== */
+.home-return { max-width: var(--maxw); margin: 0 auto 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.return-item { padding: 8px 10px 8px 0; min-width: 0; }
+.return-item + .return-item { border-left: 1px solid var(--rule-soft); padding-left: 10px; }
+.return-k { margin: 0 0 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: var(--seal); }
+.return-v { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.return-v strong { color: var(--seal); }
+.return-sub { margin: 2px 0 0; font-size: 11px; color: var(--ink-2); line-height: 1.5; }
+#next-countdown { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--seal); }
+
+.home-evidence { max-width: var(--maxw); margin: 44px auto 0; padding-top: 20px; border-top: 3px double var(--ink); }
+.shot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 10px; }
+.shot { margin: 0; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: var(--paper-light); }
+.shot figcaption { margin-top: 5px; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
+.shot-facts { margin: 8px 0 12px; padding-left: 18px; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); }
+.shot-facts li { margin-bottom: 3px; }
+.state-notes { border: 1px solid var(--rule); padding: 8px 12px; background: var(--paper-light); font-size: 13px; line-height: 1.6; }
+.state-notes summary { cursor: pointer; font-weight: 700; }
+.state-notes-list { margin: 8px 0; padding-left: 18px; }
+.state-notes-list li { margin-bottom: 5px; }
+.state-notes .state-shot { max-width: 520px; margin: 8px 0; }
+@media (max-width: 620px) {
+  .home-return { grid-template-columns: 1fr; }
+  .return-item { padding: 7px 0; border-bottom: 1px solid var(--rule-soft); }
+  .return-item + .return-item { border-left: 0; padding-left: 0; }
+  .return-item:last-child { border-bottom: 0; }
+  .return-v { font-size: 12.5px; }
+  .return-sub { font-size: 10.5px; }
+  .home-evidence { margin-top: 34px; padding-top: 16px; }
+  .shot-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .shot figcaption { font-size: 10.5px; }
+}
+
+/* v4b: home-return 한 줄 칩 3개로 압축 (첫 화면 안에 질문이 들어오도록) */
+.home-return { max-width: var(--maxw); margin: 0 auto 10px; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; line-height: 1.45; }
+.home-return .return-item { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 2px 8px; border: 1px solid var(--rule); background: var(--paper-light); min-width: 0; max-width: 100%; }
+.home-return .return-k { font-size: 10px; font-weight: 700; color: var(--seal); letter-spacing: .04em; white-space: nowrap; }
+.home-return a { font-weight: 700; }
+#next-countdown { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--seal); white-space: nowrap; }
+#home-streak { font-weight: 700; }
+#home-streak strong { color: var(--seal); }
+@media (max-width: 620px) {
+  .home-return { display: block; margin-bottom: 8px; font-size: 11px; line-height: 1.5; }
+  .home-return .return-item { display: flex; width: 100%; margin-bottom: 3px; padding: 2px 6px; }
+  .home-return .return-item:last-child { margin-bottom: 0; }
+  .home-return .return-k { flex: none; font-size: 9.5px; }
+}
+
+/* v4c: 데스크톱 소개 문단 조금 더 압축 */
+.home-sub { font-size: 13.5px; line-height: 1.6; }

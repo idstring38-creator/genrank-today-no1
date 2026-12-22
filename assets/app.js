@@ -98,9 +98,37 @@
     var el = $('#header-stats');
     if (!el) return;
     var s = loadState().stats;
-    if (!s.played) { el.innerHTML = ''; return; }
+    if (!s.played) { el.innerHTML = ''; renderHomeReturn(); return; }
     el.innerHTML = '연속 <strong>' + esc(s.streak) + '일</strong> · 누적 <strong>' + Number(s.totalScore || 0).toLocaleString() + '점</strong>' +
       '<br><span>' + esc(s.wins) + '/' + esc(s.played) + '승</span>';
+    renderHomeReturn();
+  }
+
+  /* v4: 첫 화면 「매일 다시 오는 이유」 — 다음 문제 카운트다운 · 내 연속 기록 */
+  function renderHomeReturn() {
+    var cd = document.getElementById('next-countdown');
+    if (cd) {
+      var kst = new Date(Date.now() + 9 * 3600 * 1000);
+      var nextMid = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + 1) - 9 * 3600 * 1000;
+      var tick = function () {
+        var ms = nextMid - Date.now();
+        if (ms <= 0) { cd.textContent = '새 문제가 열렸어요 — 새로고침'; return; }
+        var sec = Math.floor(ms / 1000), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), r = sec % 60;
+        cd.textContent = h + '시간 ' + (m < 10 ? '0' : '') + m + '분 ' + (r < 10 ? '0' : '') + r + '초 뒤 새 문제';
+      };
+      tick();
+      if (window.__homeCdTimer) window.clearInterval(window.__homeCdTimer);
+      window.__homeCdTimer = window.setInterval(tick, 1000);
+    }
+    var stEl = document.getElementById('home-streak');
+    if (stEl) {
+      var st = loadState().stats;
+      if (st && st.played) {
+        stEl.innerHTML = '내 연속 <strong>' + esc(st.streak) + '일</strong> · 누적 <strong>' + Number(st.totalScore || 0).toLocaleString() + '점</strong> · ' + esc(st.wins) + '/' + esc(st.played) + '승' + (st.streak ? ' — 내일도 이어가기' : ' — 오늘 다시 시작');
+      } else {
+        stEl.textContent = '아직 기록 없음 — 오늘 풀면 연속 1일 시작';
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- */
