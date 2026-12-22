@@ -828,7 +828,7 @@ def home_discover_html(site, today_slug: str) -> str:
     cards = f"""    <article class="finding">
       <p class="finding-tag">발견 1 · 반전</p>
       <h3 class="finding-title">{len(ins.reversals)} / {ins.n} 질문에서 질문 1위와 카테고리 4주 종합 1위가 달랐다</h3>
-      <p class="finding-body">질문 하나의 답은 4주간 AI 답변 24개에서 나오고, 카테고리 순위는 4주 합산입니다. 예를 들어 제 {rev_ex['no']} 호 「{esc(rev_q['text'])}」의 질문 1위는 <strong>{esc(rev_ex['answer']['display_name'])}</strong>(가중 언급률 {rev_ex['winner_stats']['weighted_pct']:g}%)이지만, {esc(rev_cat['name'])} 카테고리 4주 종합 1위는 <strong>{esc(rev_top1['name'])}</strong> {fmt_score(rev_top1['score'])}점이고 {esc(rev_ex['answer']['display_name'])}는 {rev_ex['category_rank'].get('rank', '-')}위입니다.</p>
+      <p class="finding-body">질문 하나의 답은 4주간 AI 답변 24개에서 나오고, 카테고리 순위는 4주 합산입니다. 예를 들어 제 {rev_ex['no']} 호 「{esc(rev_q['text'])}」의 질문 1위는 <strong>{esc(rev_ex['answer']['display_name'])}</strong>(가중 언급률 {rev_ex['winner_stats']['weighted_pct']:g}%)이지만, {esc(rev_cat['name'])} 카테고리 4주 종합 1위는 <strong>{esc(rev_top1['name'])}</strong> {fmt_score(rev_top1['score'])}점이고, 이 질문의 1위 '{esc(rev_ex['answer']['display_name'])}'의 카테고리 순위는 {rev_ex['category_rank'].get('rank', '-')}위입니다.</p>
       <p class="finding-ev">근거: <a href="d/{rev_ex['date']}/index.html">제 {rev_ex['no']} 호 문제</a> · <a href="q/{esc(rev_ex['slug'])}/index.html">질문 해설</a> · <a href="c/{esc(rev_cat['key'])}/index.html">{esc(rev_cat['name'])} 카테고리 순위</a> · <a href="{esc(rev_cat['url'])}" target="_blank" rel="noopener">GenRank.com 카테고리 원문 ↗</a></p>
     </article>
     <article class="finding">
@@ -852,7 +852,7 @@ def home_discover_html(site, today_slug: str) -> str:
     <article class="finding">
       <p class="finding-tag">발견 5 · 모델 성향</p>
       <h3 class="finding-title">가장 독자적인 답은 {esc(top_unique['name'])} — 30질문 중 {top_unique['unique']}번을 혼자만 골랐다</h3>
-      <p class="finding-body">{esc(top_unique['name'])}는 단독 1위 지목률 {top_unique['unique_pct']}%(단 1곳만 고른 답)로 가장 독자적이고, {esc(top_minor['name'])}는 {top_minor['minority']}/{top_minor['ok_n']} 질문({top_minor['minority_pct']}%)에서 다수와 다른 답을 골랐습니다. 질문 1위 적중은 {esc(top_match['name'])}가 {top_match['match']}/{top_match['ok_n']}로 가장 높았습니다. AI 6곳의 응답 {ins.cite_total}개 인용 출처는 {ins.cite_domains}개 도메인에서 나왔습니다.</p>
+      <p class="finding-body">{esc(top_unique['name'])}는 단독 1위 지목률 {top_unique['unique_pct']}%(단 1곳만 고른 답)로 가장 독자적이고, {esc(top_minor['name'])}는 {top_minor['minority']}/{top_minor['ok_n']} 질문({top_minor['minority_pct']}%)에서 다수와 다른 답을 골랐습니다. 질문 1위 적중은 {esc(top_match['name'])}가 {top_match['match']}/{top_match['ok_n']}로 가장 높았습니다. AI 6곳 응답에 붙은 인용 출처는 모두 {ins.cite_total}개({ins.cite_domains}개 도메인)입니다.</p>
       <p class="finding-ev">근거: <a href="insights/index.html#models">모델별 성향 표</a> · <a href="insights/index.html#pairs">모델 쌍 일치율</a> · <a href="insights/index.html#citations">인용 출처 유형</a></p>
     </article>"""
     return f"""<section class="home-discover" id="discover" aria-labelledby="discover-title">
