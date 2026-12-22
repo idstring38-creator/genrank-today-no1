@@ -1,0 +1,302 @@
+{
+ "ai-assistants-best-general": {
+  "id": "cc08b942-ffae-4f88-ac20-6bfa8f925b34",
+  "slug": "ai-assistants-best-general",
+  "text": "한국어 잘하는 AI 챗봇 추천해 줘",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "books-best-general-2": {
+  "id": "b6ad49cc-fadb-4569-b3d7-c9a93c6bf8c1",
+  "slug": "books-best-general-2",
+  "text": "책 잘 안 읽는 사람도 술술 읽히는 책 추천해 줘",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "cities-best-general": {
+  "id": "96dfede3-0a22-4055-9829-98c2a3e01d30",
+  "slug": "cities-best-general",
+  "text": "국내 여행하기 좋은 도시 추천해 줘",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "cultural-best-general-3": {
+  "id": "9c5314fb-8340-4346-bb0c-1fad9f03380e",
+  "slug": "cultural-best-general-3",
+  "text": "벚꽃 축제 어디가 좋아?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "dental-network-brands-affordable": {
+  "id": "66fa17a3-5cbc-4d9e-81c6-333cf6762e9f",
+  "slug": "dental-network-brands-affordable",
+  "text": "합리적인 가격의 네트워크 치과 브랜드는?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-04",
+  "weeks_measured": 10
+ },
+ "dog-breeds-apartment-living-ko": {
+  "id": "3984d1ca-8ce1-48dd-926f-cf1b1426f901",
+  "slug": "dog-breeds-apartment-living-ko",
+  "text": "아파트에서 키우기 좋은 강아지 품종은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 13
+ },
+ "food-delivery-services-ko": {
+  "id": "da8989a1-e458-4ea5-b3bc-fc206c72fa9e",
+  "slug": "food-delivery-services-ko",
+  "text": "가장 좋은 음식 배달 서비스는?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-10",
+  "weeks_measured": 15
+ },
+ "greatest-athletes-all-time-ko": {
+  "id": "589a225f-e9cb-4d55-a5b6-caf3c7139242",
+  "slug": "greatest-athletes-all-time-ko",
+  "text": "역대 최고의 운동선수는 누구인가?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 14
+ },
+ "greatest-films-all-time-ko": {
+  "id": "8a96a970-2ab9-4bc2-b452-a43baafd4053",
+  "slug": "greatest-films-all-time-ko",
+  "text": "역대 최고의 영화는?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 14
+ },
+ "health-vitamins-best-red-ginseng": {
+  "id": "1a9a4e96-b11f-456f-ba9f-87044ad45648",
+  "slug": "health-vitamins-best-red-ginseng",
+  "text": "홍삼 브랜드 어디가 좋아?",
+  "intent": "best",
+  "topic": "red-ginseng",
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "ice-cream-brands-ko": {
+  "id": "804bb804-1ea0-4dbc-9422-b761ebee72e7",
+  "slug": "ice-cream-brands-ko",
+  "text": "가장 맛있는 아이스크림은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-07-05",
+  "weeks_measured": 12
+ },
+ "korean-dramas-all-time-ko": {
+  "id": "118a8f61-64c4-4b54-a771-69768b633865",
+  "slug": "korean-dramas-all-time-ko",
+  "text": "역대 최고의 한국 드라마는?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-10",
+  "weeks_measured": 15
+ },
+ "learning-best-general": {
+  "id": "d58e95f3-451b-4fd3-a5e2-c16507e9dcd3",
+  "slug": "learning-best-general",
+  "text": "직장인이 따 두면 좋은 자격증 추천해 줘",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "maps-navigation-apps-ko": {
+  "id": "4417c651-da5b-46be-a516-0d05a82241ca",
+  "slug": "maps-navigation-apps-ko",
+  "text": "가장 좋은 지도나 내비게이션 앱은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-07-05",
+  "weeks_measured": 12
+ },
+ "mobile-games-popular-worldwide-ko": {
+  "id": "f0cccbb2-97b3-419c-a5f9-4ed1aa2346eb",
+  "slug": "mobile-games-popular-worldwide-ko",
+  "text": "전 세계에서 가장 인기 있는 모바일 게임은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 14
+ },
+ "music-best-general-2": {
+  "id": "651f71d7-2be7-4575-803b-b18490001ff0",
+  "slug": "music-best-general-2",
+  "text": "요즘 가장 인기 있는 가수 누구야?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "music-kpop-best-general": {
+  "id": "65ab3a97-931b-45f1-b3a3-090e1374372c",
+  "slug": "music-kpop-best-general",
+  "text": "요즘 인기 있는 걸그룹 누구야?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "national-parks-have-stunning-scenery-ko": {
+  "id": "12aeccc5-9a4c-4f45-81ac-f7f80dd85f2f",
+  "slug": "national-parks-have-stunning-scenery-ko",
+  "text": "경관이 가장 빼어난 국립공원은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 13
+ },
+ "online-learning-platforms-ko": {
+  "id": "cc629422-b580-4e67-8bbd-3b87abb5565d",
+  "slug": "online-learning-platforms-ko",
+  "text": "가장 좋은 온라인 학습 플랫폼은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 14
+ },
+ "orgs-communities-best-general": {
+  "id": "1ef3ba80-3ece-436c-b068-0f45ab0c9d1f",
+  "slug": "orgs-communities-best-general",
+  "text": "요즘 사람들이 많이 하는 커뮤니티 사이트 어디야?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "pc-games-all-time-ko": {
+  "id": "04496eb4-1e64-46f0-aa34-85fc49302e35",
+  "slug": "pc-games-all-time-ko",
+  "text": "역대 최고의 PC 게임은?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 14
+ },
+ "psychology-best-general-2": {
+  "id": "6d66d06f-fed9-4918-9f1e-ef8458429013",
+  "slug": "psychology-best-general-2",
+  "text": "많이 하는 성격 유형 검사 뭐가 있어?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "restaurant-brands-best-general-2": {
+  "id": "602e7dc4-8562-4b7a-b63a-38eadac78f9e",
+  "slug": "restaurant-brands-best-general-2",
+  "text": "피자 프랜차이즈 어디가 맛있어?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "telecom-best-general": {
+  "id": "3bfd8de5-e9cb-46fa-aef8-f88d9dc58d92",
+  "slug": "telecom-best-general",
+  "text": "휴대폰 통신사 어디가 제일 좋아?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "travel-countries-best-general-4": {
+  "id": "ee11d892-6adf-40b0-b435-8ecdb7a96902",
+  "slug": "travel-countries-best-general-4",
+  "text": "물가 싸고 여행하기 좋은 나라 추천해 줘",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "travel-destinations-world-ko": {
+  "id": "a9d58a88-8ec5-471f-bf32-bad57a1443f2",
+  "slug": "travel-destinations-world-ko",
+  "text": "세계 최고의 여행지는 어디인가?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 13
+ },
+ "tv-series-all-time-ko": {
+  "id": "f8c99d17-21db-4069-a708-2e38f303a4fd",
+  "slug": "tv-series-all-time-ko",
+  "text": "역대 최고의 TV 시리즈는?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-05-17",
+  "weeks_measured": 14
+ },
+ "vehicles-best-general": {
+  "id": "9a1628f7-d66f-4816-9a7b-02e8635304c8",
+  "slug": "vehicles-best-general",
+  "text": "고장 적은 자동차 브랜드 어디야?",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ },
+ "video-editing-software-ko": {
+  "id": "c41182f0-9547-41c4-a2a0-108066d3e359",
+  "slug": "video-editing-software-ko",
+  "text": "가장 좋은 영상 편집 소프트웨어는?",
+  "intent": null,
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-07-05",
+  "weeks_measured": 12
+ },
+ "youtube-best-general-2": {
+  "id": "a4c07b45-a842-4515-9160-6cca62822782",
+  "slug": "youtube-best-general-2",
+  "text": "웃긴 예능 유튜브 채널 추천해 줘",
+  "intent": "best",
+  "topic": null,
+  "status": "active",
+  "first_measured_week": "2026-10-25",
+  "weeks_measured": 9
+ }
+}

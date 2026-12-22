@@ -1,0 +1,309 @@
+{
+ "start_date": "2026-12-22",
+ "language": "ko",
+ "note": "30일치 큐레이션. answer_entity_id는 GenRank 질문 페이지에서 1위로 표시되는 이름을 2026-12-22에 직접 확인해 고정한 것. verified_*는 확인 증빙이며 화면 계산에는 쓰지 않는다.",
+ "entries": [
+  {
+   "no": 1,
+   "date": "2026-12-22",
+   "slug": "dental-network-brands-affordable",
+   "answer_entity_id": "42b4fe17-bb5f-47cf-b74a-ddcb6737f80f",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/dental-network-brands-affordable",
+   "verified_rank1_name": "유디치과",
+   "verified_rank1_score": 89.0,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 2,
+   "date": "2026-12-23",
+   "slug": "food-delivery-services-ko",
+   "answer_entity_id": "8d2a27b1-876c-48dd-b0ba-496f90c9a6ee",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/food-delivery-services-ko",
+   "verified_rank1_name": "배달의민족",
+   "verified_rank1_score": 100.0,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 3,
+   "date": "2026-12-24",
+   "slug": "music-best-general-2",
+   "answer_entity_id": "b4aa18f4-70a4-43e3-8717-7fc07e804a56",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/music-best-general-2",
+   "verified_rank1_name": "임영웅",
+   "verified_rank1_score": 59.5,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 4,
+   "date": "2026-12-25",
+   "slug": "ice-cream-brands-ko",
+   "answer_entity_id": "a854659c-f3b7-4484-ba0f-03ec60165afe",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/ice-cream-brands-ko",
+   "verified_rank1_name": "엄마는 외계인",
+   "verified_rank1_score": 24.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 5,
+   "date": "2026-12-26",
+   "slug": "dog-breeds-apartment-living-ko",
+   "answer_entity_id": "33720d84-dc9d-4f8d-a3a6-fd6191868ca3",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/dog-breeds-apartment-living-ko",
+   "verified_rank1_name": "말티즈",
+   "verified_rank1_score": 75.6,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 6,
+   "date": "2026-12-27",
+   "slug": "learning-best-general",
+   "answer_entity_id": "0e1b3450-75aa-44f2-8212-34d9e79dc343",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/learning-best-general",
+   "verified_rank1_name": "SQLD",
+   "verified_rank1_score": 66.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 7,
+   "date": "2026-12-28",
+   "slug": "maps-navigation-apps-ko",
+   "answer_entity_id": "bb827279-564c-48f6-91de-5679d56183a4",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/maps-navigation-apps-ko",
+   "verified_rank1_name": "티맵",
+   "verified_rank1_score": 90.1,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 8,
+   "date": "2026-12-29",
+   "slug": "mobile-games-popular-worldwide-ko",
+   "answer_entity_id": "ad043001-b088-4652-8a69-c48f3bfa4a93",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/mobile-games-popular-worldwide-ko",
+   "verified_rank1_name": "Roblox",
+   "verified_rank1_score": 84.1,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 9,
+   "date": "2026-12-30",
+   "slug": "books-best-general-2",
+   "answer_entity_id": "72a1cf31-f6c8-4c67-86b1-57f6c07c63df",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/books-best-general-2",
+   "verified_rank1_name": "불편한 편의점",
+   "verified_rank1_score": 63.0,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 10,
+   "date": "2026-12-31",
+   "slug": "restaurant-brands-best-general-2",
+   "answer_entity_id": "3716d595-a6b4-4bfc-ae4c-66d1d1d62335",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/restaurant-brands-best-general-2",
+   "verified_rank1_name": "파파존스",
+   "verified_rank1_score": 71.8,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 11,
+   "date": "2027-01-01",
+   "slug": "travel-countries-best-general-4",
+   "answer_entity_id": "73721fd0-5804-4b1a-a840-008ae82800cd",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4",
+   "verified_rank1_name": "베트남",
+   "verified_rank1_score": 100.0,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 12,
+   "date": "2027-01-02",
+   "slug": "korean-dramas-all-time-ko",
+   "answer_entity_id": "5aa2d946-1732-4560-b326-de819c62a0ae",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/korean-dramas-all-time-ko",
+   "verified_rank1_name": "모래시계",
+   "verified_rank1_score": 68.6,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 13,
+   "date": "2027-01-03",
+   "slug": "orgs-communities-best-general",
+   "answer_entity_id": "b9bf11d8-599d-4d7d-8836-ffa2e0b94ff5",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/orgs-communities-best-general",
+   "verified_rank1_name": "디시인사이드",
+   "verified_rank1_score": 98.7,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 14,
+   "date": "2027-01-04",
+   "slug": "greatest-films-all-time-ko",
+   "answer_entity_id": "25711098-2d5a-4881-ae44-f82980e08b71",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/greatest-films-all-time-ko",
+   "verified_rank1_name": "시민 케인",
+   "verified_rank1_score": 81.1,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 15,
+   "date": "2027-01-05",
+   "slug": "pc-games-all-time-ko",
+   "answer_entity_id": "578c9f41-66b7-4768-b5ad-973e507dfd63",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/pc-games-all-time-ko",
+   "verified_rank1_name": "하프라이프 2",
+   "verified_rank1_score": 70.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 16,
+   "date": "2027-01-06",
+   "slug": "national-parks-have-stunning-scenery-ko",
+   "answer_entity_id": "4f01fc6b-e707-43b7-9269-bdc22f858827",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/national-parks-have-stunning-scenery-ko",
+   "verified_rank1_name": "설악산 국립공원",
+   "verified_rank1_score": 71.5,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 17,
+   "date": "2027-01-07",
+   "slug": "tv-series-all-time-ko",
+   "answer_entity_id": "b979e3a7-f14e-471e-abf5-604b284d458f",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/tv-series-all-time-ko",
+   "verified_rank1_name": "Breaking Bad",
+   "verified_rank1_score": 89.6,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 18,
+   "date": "2027-01-08",
+   "slug": "vehicles-best-general",
+   "answer_entity_id": "0cec147f-f1a2-43b4-9fec-ce645f4d800c",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/vehicles-best-general",
+   "verified_rank1_name": "Lexus",
+   "verified_rank1_score": 96.6,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 19,
+   "date": "2027-01-09",
+   "slug": "cities-best-general",
+   "answer_entity_id": "42a7911c-6bd8-40d6-bd24-ddb5b7e2b81d",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/cities-best-general",
+   "verified_rank1_name": "경주",
+   "verified_rank1_score": 81.0,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 20,
+   "date": "2027-01-10",
+   "slug": "music-kpop-best-general",
+   "answer_entity_id": "276a59c0-1161-43c6-beb8-8032f0e8c5b1",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/music-kpop-best-general",
+   "verified_rank1_name": "아이브",
+   "verified_rank1_score": 73.6,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 21,
+   "date": "2027-01-11",
+   "slug": "ai-assistants-best-general",
+   "answer_entity_id": "fc7f71db-55e4-418d-b71e-6ee678888def",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/ai-assistants-best-general",
+   "verified_rank1_name": "Claude",
+   "verified_rank1_score": 86.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 22,
+   "date": "2027-01-12",
+   "slug": "cultural-best-general-3",
+   "answer_entity_id": "9d348ab6-a664-4f59-ac9b-85115a6aaba4",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/cultural-best-general-3",
+   "verified_rank1_name": "진해군항제",
+   "verified_rank1_score": 79.1,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 23,
+   "date": "2027-01-13",
+   "slug": "greatest-athletes-all-time-ko",
+   "answer_entity_id": "824c1a94-99d6-4712-8a03-ed890cb0622b",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/greatest-athletes-all-time-ko",
+   "verified_rank1_name": "마이클 조던",
+   "verified_rank1_score": 97.8,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 24,
+   "date": "2027-01-14",
+   "slug": "youtube-best-general-2",
+   "answer_entity_id": "4dd3544c-ae87-4cde-9a19-828124cdbd98",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/youtube-best-general-2",
+   "verified_rank1_name": "숏박스",
+   "verified_rank1_score": 58.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 25,
+   "date": "2027-01-15",
+   "slug": "travel-destinations-world-ko",
+   "answer_entity_id": "ce481751-64a5-47df-9d8e-755af6909f35",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/travel-destinations-world-ko",
+   "verified_rank1_name": "발리",
+   "verified_rank1_score": 48.3,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 26,
+   "date": "2027-01-16",
+   "slug": "video-editing-software-ko",
+   "answer_entity_id": "6d88863b-de41-45b0-a7b2-e00d3ef33ab7",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/video-editing-software-ko",
+   "verified_rank1_name": "다빈치 리졸브",
+   "verified_rank1_score": 91.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 27,
+   "date": "2027-01-17",
+   "slug": "telecom-best-general",
+   "answer_entity_id": "77de7f04-b21a-4100-ba97-08eb11e33fc2",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/telecom-best-general",
+   "verified_rank1_name": "SK텔레콤",
+   "verified_rank1_score": 80.5,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 28,
+   "date": "2027-01-18",
+   "slug": "online-learning-platforms-ko",
+   "answer_entity_id": "74671188-66dd-482e-96e3-b953c3c120f5",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/online-learning-platforms-ko",
+   "verified_rank1_name": "Coursera",
+   "verified_rank1_score": 84.4,
+   "verified_at": "2026-12-22"
+  },
+  {
+   "no": 29,
+   "date": "2027-01-19",
+   "slug": "health-vitamins-best-red-ginseng",
+   "answer_entity_id": "9581197c-2097-4193-8c61-9d396c43d699",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/health-vitamins-best-red-ginseng",
+   "verified_rank1_name": "정관장 (KGC인삼공사 브랜드)",
+   "verified_rank1_score": 82.4,
+   "verified_at": "2026-12-22",
+   "display_answer": "정관장"
+  },
+  {
+   "no": 30,
+   "date": "2027-01-20",
+   "slug": "psychology-best-general-2",
+   "answer_entity_id": "4c6aa62a-66d0-4baf-ba2f-25a6275c1b40",
+   "verified_question_url": "https://www.genrank.com/ko-kr/q/psychology-best-general-2",
+   "verified_rank1_name": "Myers-Briggs Type Indicator",
+   "verified_rank1_score": 100.0,
+   "verified_at": "2026-12-22",
+   "display_answer": "MBTI"
+  }
+ ]
+}

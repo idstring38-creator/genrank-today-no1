@@ -1,0 +1,17 @@
+{
+  "site_name": "오늘의 1위",
+  "tagline": "GenRank 데일리 추측 게임",
+  "site_url": "",
+  "source_name": "GenRank.com",
+  "source_url": "https://www.genrank.com/ko-kr",
+  "source_question_url_template": "https://www.genrank.com/ko-kr/q/{slug}",
+  "source_category_url_template": "https://www.genrank.com/ko-kr/c/{key}",
+  "source_category_week_url_template": "https://www.genrank.com/ko-kr/w/{week}/c/{key}",
+  "source_entity_url_template": "https://www.genrank.com/ko-kr/e/{slug}",
+  "api_docs_url": "https://www.genrank.com/api/v2/docs.md",
+  "contest_note": "GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작",
+  "model_display_names": {
+    "serpapi/naver-ai-overview": "네이버 AI 브리핑",
+    "serpapi/naver-ai-mode": "네이버 AI 탭"
+  }
+}

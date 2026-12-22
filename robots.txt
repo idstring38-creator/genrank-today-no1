@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://idstring38-creator.github.io/genrank-today-no1/sitemap.xml
