@@ -1275,7 +1275,7 @@ def build_insights(site: Site):
 
   <section class="reveal-section" id="pairs">
     <h3><span class="sec-no">3</span> 모델 쌍 일치율 — 두 AI가 같은 이름을 1위로 꼽은 질문</h3>
-    <p class="sec-lede">가장 자주 만나는 쌍은 <strong>{esc(best_pair['a'])} ↔ {esc(best_pair['b'])}</strong> ({best_pair['same']}/{best_pair['total']}, {best_pair['pct']}%), 가장 맸 1위를 꼽은 쌍은 <strong>{esc(worst_pair['a'])} ↔ {esc(worst_pair['b'])}</strong> ({worst_pair['same']}/{worst_pair['total']}, {worst_pair['pct']}%)입니다. 15쌍 평균 일치율은 {round(sum(x['pct'] for x in ins.pairs) / len(ins.pairs))}%입니다.</p>
+    <p class="sec-lede">가장 자주 만나는 쌍은 <strong>{esc(best_pair['a'])} ↔ {esc(best_pair['b'])}</strong> ({best_pair['same']}/{best_pair['total']}, {best_pair['pct']}%), 가장 적게 같은 1위를 꼽은 쌍은 <strong>{esc(worst_pair['a'])} ↔ {esc(worst_pair['b'])}</strong> ({worst_pair['same']}/{worst_pair['total']}, {worst_pair['pct']}%)입니다. 15쌍 평균 일치율은 {round(sum(x['pct'] for x in ins.pairs) / len(ins.pairs))}%입니다.</p>
     <ol class="pair-list">
 {pair_rows}
     </ol>
