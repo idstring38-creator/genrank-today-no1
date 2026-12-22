@@ -1,0 +1,44 @@
+name: 주간 측정 주 갱신 (GenRank API v2)
+
+# 새 측정 주(일요일)가 공개되면 /runs로 최신 완료 주를 확인해
+# data/raw 응답을 다시 받고(fetch_data.py) 정적 사이트 전체를 다시 빌드(build_site.py)한다.
+on:
+  schedule:
+    - cron: "0 15 * * 0"   # 일요일 15:00 UTC = 월요일 00:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pillow (og:image 생성용, 선택)
+        run: python3 -m pip install --quiet pillow || true
+
+      - name: "1) GenRank API v2 수집 — GET /runs?weeks=4 로 최신 완료 측정 주 확인 → 질문·카테고리·랭킹·엔티티·모델 응답을 data/raw/에 저장 → data/puzzles.json"
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python3 scripts/fetch_data.py
+
+      - name: "2) 정적 사이트 다시 빌드 — 홈·/report/·/insights/·/find/·30일치·해설·og:image·sitemap"
+        run: python3 scripts/build_site.py --site-url "${{ vars.SITE_URL || 'https://idstring38-creator.github.io/genrank-today-no1/' }}"
+
+      - name: "3) 바뀐 것이 있으면 커밋·푸시 (없으면 '변경 없음')"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git status --porcelain | grep -q .; then
+            git add -A
+            git commit -m "chore: 새 측정 주 반영 — fetch_data.py + build_site.py 자동 갱신"
+            git push
+          else
+            echo "변경 없음 — 최신 측정 주가 이미 반영되어 있습니다."
+          fi

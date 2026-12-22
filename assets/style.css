@@ -885,3 +885,105 @@ mark { background: var(--warn-bg); color: var(--ink); padding: 0 1px; }
   .fact-more .btn-secondary { width: auto; min-height: 44px; padding: 8px 12px; font-size: 12.5px; flex: 1 1 auto; }
   .fact-more-note { display: none; }
 }
+
+/* ================================================================== */
+/* v3: 소비자 교차확인 리포트 · 출처 생태계 · GenRank 원문 링크         */
+/* ================================================================== */
+.src-link { font-size: 0.82em; font-weight: 600; color: var(--seal); text-decoration: none; }
+.src-link:hover { text-decoration: underline; }
+
+/* 홈: 팩트 스트립 항목 안에 GenRank 원문 링크 */
+.fact-list li { display: flex; flex-direction: column; }
+.fact-list a.fact-main { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px 3px; text-decoration: none; flex: 1 1 auto; height: auto; }
+.fact-src { display: block; padding: 0 10px 8px 10px; font-size: 10px; color: var(--ink-3); line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact-src a { text-decoration: underline; color: var(--ink-2); }
+.fact-list li:first-child .fact-src { padding-left: 2px; }
+.home-crosscheck { margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--seal); font-size: 12.5px; line-height: 1.55; }
+.home-crosscheck a { text-decoration: none; }
+.home-crosscheck strong { color: var(--seal); }
+.home-crosscheck-lede { margin: 0 0 8px; font-size: 15px; line-height: 1.6; font-weight: 600; }
+.home-crosscheck-lede strong { color: var(--seal); }
+.home-scene { margin: 0 0 6px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+.home-habit { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+.home-habit span { display: inline-block; padding: 1px 7px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper-light); }
+.home-habit span:first-child { border-color: var(--seal); color: var(--seal); font-weight: 700; }
+
+/* 교차확인 체크리스트 */
+.check-steps { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1.5px solid var(--ink); }
+.check-step { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.6; }
+.check-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--seal); color: var(--seal); border-radius: 50%; font-size: 11px; font-weight: 700; }
+.check-step > div { grid-column: 2; }
+.check-src { margin-top: 3px; font-size: 11.5px; line-height: 1.6; color: var(--ink-3); }
+.checklist-box { margin: 10px 0 8px; padding: 10px 12px; border: 1px dashed var(--rule); background: var(--paper-light); }
+.checklist-text { margin: 0 0 8px; white-space: pre-wrap; font-family: var(--sans); font-size: 12.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.checklist-actions { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* 대안 비교 */
+.alt-block { margin-top: 14px; }
+.alt-table { min-width: 560px; }
+
+/* 주간 반전 랭킹 */
+.rank-reversal li { grid-template-columns: 34px 1fr; align-items: start; }
+.rank-reversal .rank-main { font-size: 14.5px; line-height: 1.55; font-weight: 600; }
+.rank-reversal .rank-main .list-sub { font-weight: 400; display: inline-block; margin-top: 2px; }
+.rank-reversal .rank-no { font-family: var(--serif); font-size: 18px; font-weight: 700; color: var(--seal); text-align: center; }
+
+/* 습관 루프 */
+.loop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.loop-card { padding: 10px 12px; border: 1.5px solid var(--ink); background: var(--paper-light); }
+.loop-k { margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--seal); }
+.loop-card h4 { margin: 0 0 4px; font-family: var(--serif); font-size: 16px; line-height: 1.4; }
+.loop-card p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.saved-box { padding: 10px 12px; border: 1px solid var(--rule); font-size: 13px; line-height: 1.6; }
+.saved-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.saved-list li { padding: 3px 0; border-bottom: 1px dotted var(--rule); }
+.report-stats { grid-template-columns: repeat(2, 1fr); }
+.report-stats .ins-stat { padding-left: 12px; }
+.ins-stat-src { margin-top: 3px !important; font-size: 11.5px; line-height: 1.55; }
+.pair-row { grid-template-columns: minmax(0, 1.15fr) 1fr auto auto auto; }
+.pair-src { font-size: 11px; white-space: nowrap; }
+.report-all-table { min-width: 900px; }
+.report-table { min-width: 760px; }
+.page-report .ins-h4 { margin-top: 12px; }
+
+@media (max-width: 620px) {
+  /* 첫 화면: 질문이 844px 안에 들어오도록 모바일 소개는 압축 */
+  .home-sub { display: none; }
+  .home-crosscheck-lede { font-size: 13.5px; line-height: 1.55; margin-bottom: 6px; }
+  .home-scene { display: none; }
+  .home-habit { flex-wrap: nowrap; overflow-x: auto; gap: 4px; font-size: 10.5px; margin-top: 6px; padding-bottom: 2px; }
+  .home-habit span { flex: none; }
+  .fact-src { display: none; }
+  .home-crosscheck { margin-top: 6px; padding: 6px 8px; font-size: 11.5px; line-height: 1.5; }
+  .fact-more { display: none; }
+  .loop-grid { grid-template-columns: 1fr; }
+  .check-step { font-size: 13.5px; }
+  .pair-row { grid-template-columns: 1fr auto; }
+  .pair-src { grid-column: 1 / -1; text-align: left; white-space: normal; }
+  .rank-reversal li { grid-template-columns: 28px 1fr; }
+}
+
+/* v3 fix: 팩트 항목 안 GenRank 링크에 기존 .fact-list a(세로 flex) 규칙이 닿지 않게 */
+.fact-list .fact-main { display: flex; flex-direction: column; }
+.fact-list .fact-src a { display: inline; padding: 0; height: auto; flex-direction: row; text-decoration: underline; }
+.fact-list .fact-src a:hover .fact-text { color: inherit; }
+
+/* v3 desktop 첫 화면 압축: 팩트 스트립·소개 높이 줄여 질문이 860px 안에 들어오게 */
+.home-intro { padding-bottom: 12px; margin-bottom: 14px; }
+.home-crosscheck-lede { display: none; }
+.fact-strip { padding: 10px 0 8px; margin-bottom: 14px; }
+.fact-strip-head { margin-bottom: 6px; }
+.fact-num { font-size: clamp(22px, 3.6vw, 30px); }
+.fact-text { font-size: 12px; line-height: 1.35; }
+.fact-text em { font-size: 11px; line-height: 1.35; }
+.fact-list .fact-main { padding: 7px 9px 2px; }
+.fact-src { padding: 0 9px 6px; }
+.fact-list li:first-child .fact-src { padding-left: 2px; }
+.home-crosscheck { margin-top: 6px; padding: 5px 9px; font-size: 12px; }
+
+/* v3 모바일: 메뉴 1줄 유지(교차확인 추가) + 외부 링크 줄 숨김 */
+@media (max-width: 620px) {
+  .nav { gap: 2px 7px; font-size: 12px; }
+  .nav .nav-ext { display: none; }
+  .home-habit { font-size: 10.5px; }
+}

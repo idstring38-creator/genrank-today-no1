@@ -45,6 +45,7 @@
     </div>
     <nav class="nav" aria-label="주요 메뉴">
       <a href="../index.html">오늘의 문제</a>
+      <a href="../report/index.html">교차확인</a>
       <a href="../insights/index.html">인사이트</a>
       <a href="../find/index.html">찾아보기</a>
       <a href="../archive/index.html">아카이브</a>
@@ -76,6 +77,7 @@
       <li>점수는 1번에 맞히면 1,000점, 이후 200점씩 줄어 5번에 맞히면 200점입니다. 모든 기록은 이 브라우저에만 저장되며 서버로 보내지 않습니다.</li>
       <li>정답을 맞히면 AI 6곳의 실제 분포(갈림 지수), 실제 답변, 인용 출처, 카테고리 4주 종합 1위와의 차이가 열리고, 바로 아래 <strong>이어서 하기</strong>에서 GenRank 원문 링크·다음 반전 질문·갈림 심한 질문·만장일치 질문·브랜드 검색으로 한 번에 이동합니다.</li>
       <li>연습 모드에서는 <strong>갈림길 vs 만장일치</strong> — 전체·반전·갈림 심함·만장일치·AI 0곳 지목 — 모드로 골라 풀 수 있습니다.</li>
+      <li>정답 뒤 <strong>구매·방문 전 교차확인 체크리스트</strong>가 열립니다. 4단계 숫자(질문 1위·카테고리 4주 종합 1위·6곳 지목·인용 출처)를 확인하고 <strong>복사·저장</strong>하면 이 브라우저에 남습니다. <a href="../report/index.html">소비자 교차확인 리포트</a>에서 30개 질문 전체 표와 <strong>주간 반전 랭킹</strong>을 볼 수 있습니다.</li>
     </ul>
   </section>
 
@@ -91,7 +93,7 @@
     </ul>
     <p class="list-sub">측정 패널 6곳(가중치):</p>
     <ul class="model-weight-list"><li><strong>GPT-6 Luna</strong> <span class="list-sub">OpenAI · 가중치 25%</span></li><li><strong>Naver AI Briefing</strong> <span class="list-sub">Naver · 가중치 23%</span></li><li><strong>Claude Haiku 5.5</strong> <span class="list-sub">Anthropic · 가중치 19%</span></li><li><strong>Gemini 3.5 Flash-Lite</strong> <span class="list-sub">Google · 가중치 16%</span></li><li><strong>Google AI Overviews</strong> <span class="list-sub">Google · 가중치 9%</span></li><li><strong>Naver AI Tab</strong> <span class="list-sub">Naver · 가중치 8%</span></li></ul>
-    <p class="list-sub">측정 주: 2026년 12월 20일 측정 주 · 방법론 v7.2 · 응답 생성 2026-12-22 · 정적 스냅샷 2026-12-22. 새 측정 주가 나오면 스크립트를 다시 실행하고 사이트를 다시 빌드합니다.</p>
+    <p class="list-sub">측정 주: 2026년 12월 20일 측정 주 · 방법론 v7.2 · 응답 생성 2026-12-22 · 정적 스냅샷 2026-12-22. 새 측정 주가 나오면 스크립트를 다시 실행하고 사이트를 다시 빌드합니다. <code>.github/workflows/weekly-refresh.yml</code>은 매주 월요일 0시(KST)에 <code>fetch_data.py</code>(<code>GET /runs?weeks=4</code>로 최신 완료 측정 주 확인) → <code>build_site.py</code>를 자동 실행해 바뀐 것이 있으면 커밋합니다.</p>
   </section>
 
   <section class="reveal-section">
@@ -122,7 +124,8 @@
     <p class="footer-meta">2026년 12월 20일 측정 주 · 방법론 v7.2 · 데이터: GenRank.com API v2 · 정적 스냅샷 2026-12-22</p>
     <nav class="footer-nav" aria-label="바닥글 메뉴">
       <a href="../index.html">오늘의 문제</a>
-      <a href="../insights/index.html">AI 6곳 성향 리포트</a>
+      <a href="../report/index.html">소비자 교차확인 리포트</a>
+      <a href="../insights/index.html">AI 6곳 성향·출처 생태계</a>
       <a href="../find/index.html">브랜드·카테고리 찾아보기</a>
       <a href="../archive/index.html">아카이브</a>
       <a href="../practice/index.html">연습·모드별 풀기</a>

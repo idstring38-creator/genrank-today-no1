@@ -227,6 +227,8 @@ class _Insights:
         for i, a in enumerate(self.models):
             for b in self.models[i + 1:]:
                 same = total = 0
+                ex_same = None
+                ex_diff = None
                 for p in ps:
                     pa = next((mm for mm in p["models"] if mm["model_id"] == a["model_id"] and mm.get("status") == "ok"), None)
                     pb = next((mm for mm in p["models"] if mm["model_id"] == b["model_id"] and mm.get("status") == "ok"), None)
@@ -235,7 +237,12 @@ class _Insights:
                     total += 1
                     if ((pa.get("pick") or {}).get("name")) == ((pb.get("pick") or {}).get("name")):
                         same += 1
-                self.pairs.append({"a": a["name"], "b": b["name"], "same": same, "total": total, "pct": round(same / total * 100) if total else 0})
+                        if ex_same is None:
+                            ex_same = p
+                    elif ex_diff is None:
+                        ex_diff = p
+                self.pairs.append({"a": a["name"], "b": b["name"], "same": same, "total": total, "pct": round(same / total * 100) if total else 0,
+                                   "ex_same": ex_same, "ex_diff": ex_diff})
         self.pairs.sort(key=lambda x: (-x["pct"], x["a"], x["b"]))
 
         # 인용 출처 유형
@@ -258,6 +265,133 @@ class _Insights:
             key=lambda x: -x["count"],
         )
         self.top_domains = sorted(domains.items(), key=lambda x: (-x[1], x[0]))[:12]
+        self._v3_stats()
+
+    def _v3_stats(self):
+        """v3: 소비자 교차확인 확률 · 출처 생태계 · 주간 반전 랭킹 (모두 같은 실데이터에서 계산)."""
+        import itertools
+        ps = self.ps
+        site = self.site
+        ok_answers = [(p, mm) for p in ps for mm in p["models"] if mm.get("status") == "ok"]
+        self.answers_total = len(ok_answers)
+        self.answers_answer = sum(1 for p, mm in ok_answers if (mm.get("pick") or {}).get("is_answer"))
+        self.answers_cat1 = sum(1 for p, mm in ok_answers if (mm.get("pick") or {}).get("name") == p["category"]["top"][0]["name"])
+        self.single_miss_pct = round((1 - self.answers_answer / self.answers_total) * 100, 1) if self.answers_total else 0
+        self.single_cat_miss_pct = round((1 - self.answers_cat1 / self.answers_total) * 100, 1) if self.answers_total else 0
+        cat_ranks = [p["category_rank"].get("rank") for p in ps]
+        self.answer_outside_top3 = sum(1 for r in cat_ranks if r is None or r > 3)
+        self.answer_outside_top10 = sum(1 for r in cat_ranks if r is None or r > 10)
+        self.unanimous_reversal = [p for p in self.unanimous if p.get("is_reversal")]
+
+        # 카테고리 4주 종합 1위가 AI 6곳 답변(1위 지목·상위 이름)에 등장한 질문 수
+        self.cat_top1_seen = 0
+        for p in ps:
+            top1 = p["category"]["top"][0]["name"]
+            names = set()
+            for mm in p["models"]:
+                if mm.get("status") != "ok":
+                    continue
+                names.add((mm.get("pick") or {}).get("name"))
+                for e in mm.get("top_entities") or []:
+                    names.add(e.get("name"))
+            if top1 in names:
+                self.cat_top1_seen += 1
+
+        # 모델별: 질문 1위 놓친 수 · 카테고리 종합 1위와 같은 답 · 네이버 블로그 인용 · 대표 GenRank 질문
+        for m in self.model_stats:
+            mm_list = [mm for p in ps for mm in p["models"] if mm["model_id"] == m["model_id"] and mm.get("status") == "ok"]
+            m["miss"] = m["ok_n"] - m["match"]
+            m["cat_match"] = sum(1 for p in ps for mm in mm_list if (mm.get("pick") or {}).get("name") == p["category"]["top"][0]["name"])
+            m["naver_blog"] = sum(1 for mm in mm_list for c in (mm.get("citations") or []) if c.get("domain") in ("blog.naver.com", "m.blog.naver.com", "cafe.naver.com"))
+            m["example"] = next((p for p in ps for mm in p["models"] if mm["model_id"] == m["model_id"] and mm.get("status") == "ok" and (mm.get("pick") or {}).get("is_answer")), ps[0])
+            m["example_unique"] = next((p for p in ps for mm in p["models"] if mm["model_id"] == m["model_id"] and mm.get("status") == "ok" and mm.get("pick") and sum(1 for x in p["models"] if x.get("status") == "ok" and (x.get("pick") or {}).get("name") == (mm.get("pick") or {}).get("name")) == 1), m["example"])
+
+        # 인용 수 vs 정답 여부
+        cor_c = wrong_c = cor_n = wrong_n = 0
+        for p, mm in ok_answers:
+            n_c = len(mm.get("citations") or [])
+            if (mm.get("pick") or {}).get("is_answer"):
+                cor_c += n_c; cor_n += 1
+            else:
+                wrong_c += n_c; wrong_n += 1
+        self.cite_correct_per = round(cor_c / cor_n, 2) if cor_n else 0
+        self.cite_wrong_per = round(wrong_c / wrong_n, 2) if wrong_n else 0
+
+        # 같은 출처를 인용한 모델 쌍의 1위 일치율
+        shared_same = shared_diff = noshare_same = noshare_diff = 0
+        for p in ps:
+            ms = [mm for mm in p["models"] if mm.get("status") == "ok"]
+            for a, b in itertools.combinations(ms, 2):
+                da = {c.get("domain") for c in (a.get("citations") or [])}
+                db = {c.get("domain") for c in (b.get("citations") or [])}
+                same = (a.get("pick") or {}).get("name") == (b.get("pick") or {}).get("name")
+                if da & db:
+                    shared_same += 1 if same else 0
+                    shared_diff += 0 if same else 1
+                else:
+                    noshare_same += 1 if same else 0
+                    noshare_diff += 0 if same else 1
+        self.shared_same = shared_same; self.shared_diff = shared_diff
+        self.noshare_same = noshare_same; self.noshare_diff = noshare_diff
+        self.shared_same_pct = round(shared_same / (shared_same + shared_diff) * 100, 1) if (shared_same + shared_diff) else 0
+        self.noshare_same_pct = round(noshare_same / (noshare_same + noshare_diff) * 100, 1) if (noshare_same + noshare_diff) else 0
+        self.cite_zero_answers = sum(1 for p, mm in ok_answers if not (mm.get("citations") or []))
+
+        # 도메인별 대표 URL · 가장 많이 인용된 질문(GenRank 원문 링크)
+        dom_info = {}
+        for p in ps:
+            for mm in p["models"]:
+                for c in mm.get("citations") or []:
+                    d = c.get("domain") or ""
+                    row = dom_info.setdefault(d, {"domain": d, "count": 0, "url": c.get("url") or "", "by_q": {}})
+                    row["count"] += 1
+                    row["by_q"][p["slug"]] = row["by_q"].get(p["slug"], 0) + 1
+        self.top_domain_info = []
+        for dom, cnt in self.top_domains:
+            r = dom_info.get(dom, {})
+            by_q = r.get("by_q") or {}
+            slug = max(by_q.items(), key=lambda kv: (kv[1], kv[0]))[0] if by_q else ps[0]["slug"]
+            qp = site.by_slug.get(slug, ps[0])
+            self.top_domain_info.append({
+                "domain": dom, "count": cnt, "pct": round(cnt / self.cite_total * 100, 1) if self.cite_total else 0,
+                "type": cite_type(dom), "url": r.get("url", ""), "q_no": qp["no"], "q_text": qp["question"]["text"],
+                "q_url": qp["question"]["url"], "q_site": f"d/{qp['date']}/index.html", "q_cnt": by_q.get(slug, 0),
+            })
+        self.blog_naver_count = dom_info.get("blog.naver.com", {}).get("count", 0)
+        self.blog_naver_q = len(dom_info.get("blog.naver.com", {}).get("by_q", {}))
+        self.blog_naver_pct = round(self.blog_naver_count / self.cite_total * 100, 1) if self.cite_total else 0
+        top3_n = sum(c for _, c in self.top_domains[:3])
+        self.top3_domain_share = round(top3_n / self.cite_total * 100, 1) if self.cite_total else 0
+
+        # 인용 유형별 대표 질문(GenRank 원문 링크)
+        type_q = {}
+        for p in ps:
+            for mm in p["models"]:
+                for c in mm.get("citations") or []:
+                    t = cite_type(c.get("domain") or "")
+                    row = type_q.setdefault(t, {})
+                    row[p["slug"]] = row.get(p["slug"], 0) + 1
+        self.cite_type_q = {}
+        for t, qs in type_q.items():
+            slug = max(qs.items(), key=lambda kv: (kv[1], kv[0]))[0]
+            qp = site.by_slug.get(slug, ps[0])
+            self.cite_type_q[t] = {"no": qp["no"], "text": qp["question"]["text"], "url": qp["question"]["url"], "site": f"d/{qp['date']}/index.html", "count": qs[slug]}
+
+        # 주간 반전 랭킹 — 카테고리 종합 순위가 낮을수록(순위 숫자가 클수록), 점수 차가 클수록 크게 뒤집힌 질문
+        def severity(p):
+            cr = p["category_rank"]
+            top1 = p["category"]["top"][0]
+            rank = cr.get("rank") or 999
+            gap = round((top1.get("score") or 0) - (cr.get("score") or 0), 1)
+            return (rank, gap)
+        self.weekly_ranking = []
+        for i, p in enumerate(sorted(self.reversals, key=lambda x: (-severity(x)[0], -severity(x)[1], x["no"])), 1):
+            cr = p["category_rank"]
+            top1 = p["category"]["top"][0]
+            self.weekly_ranking.append({
+                "i": i, "p": p, "rank": cr.get("rank"), "gap": round((top1.get("score") or 0) - (cr.get("score") or 0), 1),
+            })
+        self.qa_example = min(self.reversals, key=lambda p: (p["category_rank"].get("rank") or 999, p["no"]))
 
     def q(self, p):
         return {
@@ -314,7 +448,10 @@ class Site:
     def page_meta(self) -> dict:
         meta = self.meta
         keys = ("title", "tagline", "week_label", "week_start", "methodology_version", "disclaimer", "weighted_note", "attribution", "source_url", "source_name", "total_puzzles", "start_date", "end_date")
-        return {k: meta[k] for k in keys}
+        out = {k: meta[k] for k in keys}
+        out["reversal_pct"] = round(len(self.insights.reversals) / self.insights.n * 100) if self.insights.n else 0
+        out["single_miss_pct"] = self.insights.single_miss_pct
+        return out
 
     # ----- URLs -----
     def abs_url(self, rel: str) -> str:
@@ -376,6 +513,7 @@ class Site:
             return ""
         items = [
             ("today", f"{root}index.html", "오늘의 문제"),
+            ("report", f"{root}report/index.html", "교차확인"),
             ("insights", f"{root}insights/index.html", "인사이트"),
             ("find", f"{root}find/index.html", "찾아보기"),
             ("archive", f"{root}archive/index.html", "아카이브"),
@@ -413,7 +551,8 @@ class Site:
     <p class="footer-meta">{esc(self.week_label)} · 방법론 v{esc(self.meta.get('methodology_version', ''))} · 데이터: GenRank.com API v2 · 정적 스냅샷 {esc(self.generated)}</p>
     <nav class="footer-nav" aria-label="바닥글 메뉴">
       <a href="{root}index.html">오늘의 문제</a>
-      <a href="{root}insights/index.html">AI 6곳 성향 리포트</a>
+      <a href="{root}report/index.html">소비자 교차확인 리포트</a>
+      <a href="{root}insights/index.html">AI 6곳 성향·출처 생태계</a>
       <a href="{root}find/index.html">브랜드·카테고리 찾아보기</a>
       <a href="{root}archive/index.html">아카이브</a>
       <a href="{root}practice/index.html">연습·모드별 풀기</a>
@@ -544,7 +683,7 @@ def di_result_html(p: dict, info: dict | None = None) -> str:
 {chr(10).join(rows)}
       </ol>
     </div>
-    <p class="di-note">갈림 지수 = 100 − (가장 많이 지목된 이름에 쏠린 가중치 비율). 0이면 만장일치, 100이면 6곳이 모두 다른 이름을 꼽았습니다. AI 6곳 중 <strong>{info['top1_answer']}곳</strong>이 이 질문의 1위(정답)를 1위로 꼽았습니다.{keep}</p>"""
+    <p class="di-note">갈림 지수 = 100 − (가장 많이 지목된 이름에 쏠린 가중치 비율). 0이면 만장일치, 100이면 6곳이 모두 다른 이름을 꼽았습니다. AI 6곳 중 <strong>{info['top1_answer']}곳</strong>이 이 질문의 1위(정답)를 1위로 꼽았습니다.{keep} <a class="src-link" href="{esc(p['links']['question'])}" target="_blank" rel="noopener">GenRank 질문 원문에서 6곳 답변 보기 ↗</a></p>"""
 
 
 def game_section_html(p: dict, meta: dict, root: str, mode: str, di_info: dict | None = None) -> str:
@@ -617,7 +756,7 @@ def models_section_html(p: dict) -> str:
         cites = " · ".join(f'<a href="{esc(c["url"])}" target="_blank" rel="noopener nofollow">{esc(c["domain"])}</a>' for c in m.get("citations", []))
         rows.append(f"""        <li class="model-row">
           <div class="model-head"><span class="model-name">{esc(m['name'])}</span><span class="model-weight">{esc(m.get('provider', ''))} · 가중치 {esc(m['weight_pct'])}%</span>{badge}</div>
-          <p class="model-pick">1위 지목 <strong>{esc(pick.get('name', '-'))}</strong></p>
+          <p class="model-pick">1위 지목 <strong>{esc(pick.get('name', '-'))}</strong> <a class="src-link" href="{esc(p['links']['question'])}" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a></p>
           <p class="model-top">답변에 나온 이름: {esc(top_txt)}</p>
           <p class="model-excerpt">{esc(m.get('excerpt', ''))}</p>
           <p class="model-cites">인용 출처: {cites or '없음'}</p>
@@ -638,13 +777,13 @@ def twist_section_html(p: dict, meta: dict, root: str) -> str:
     compare = f"""      <dl class="compare">
         <div>
           <dt>이 질문의 1위</dt>
-          <dd>{esc(ans['display_name'])}</dd>
-          <dd class="sub">4주간 AI 답변 {ws['trials']}개 중 {ws['mentions']}개 언급 · 가중 언급률 {ws['weighted_pct']}%</dd>
+          <dd>{esc(ans['display_name'])} <a class="src-link" href="{esc(p['links']['question'])}" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a></dd>
+          <dd class="sub">4주간 AI 답변 {ws['trials']}개 중 {ws['mentions']}개 언급 · 가중 언급률 {ws['weighted_pct']}% <a class="src-link" href="{esc(p['links']['question'])}" target="_blank" rel="noopener">언급 원문 ↗</a></dd>
         </div>
         <div>
           <dt>{esc(cat['name'])} 카테고리 4주 종합 1위</dt>
-          <dd>{esc(top1['name']) if top1 else '-'} {fmt_score(top1['score']) if top1 else ''}점</dd>
-          <dd class="sub">{cat_rank_line}</dd>
+          <dd>{esc(top1['name']) if top1 else '-'} {fmt_score(top1['score']) if top1 else ''}점 <a class="src-link" href="{esc(p['links']['category'])}" target="_blank" rel="noopener">GenRank 카테고리 원문 ↗</a></dd>
+          <dd class="sub">{cat_rank_line} <a class="src-link" href="{esc(p['links']['category'])}" target="_blank" rel="noopener">순위 원문 ↗</a></dd>
         </div>
       </dl>"""
     links = f"""      <p class="twist-links">
@@ -778,58 +917,74 @@ def di_distribution_strip_svg(site) -> str:
 def home_facts_html(site) -> str:
     ins = site.insights
     n = ins.n
+    rev_ex = ins.qa_example
+    split_ex = ins.all_diff[0]
+    uni_ex = ins.unanimous[0]
+    zero_ex = ins.zero_pick[0]
     items = [
-        ("reversal", f"{len(ins.reversals)}<span>/{n}</span>", "질문 1위 ≠ 카테고리 4주 종합 1위", "반전"),
-        ("split", f"{len(ins.split3)}<span>/{n}</span>", "AI 6곳이 3갈래 이상으로 갈림", f"그중 {len(ins.all_diff)}건은 6곳 전부 다른 답"),
-        ("unanimous", f"{len(ins.unanimous)}<span>/{n}</span>", "AI 6곳 만장일치", "6곳이 같은 이름을 1위로"),
-        ("zero", f"{len(ins.zero_pick)}<span>/{n}</span>", "지목 0곳인데 4주 종합 1위", "어느 AI도 1위로 안 꼽은 질문"),
+        ("reversal", f"{len(ins.reversals)}<span>/{n}</span>", "질문 1위 ≠ 카테고리 4주 종합 1위", f"AI 1개만 믿으면 놓치는 반전 {round(len(ins.reversals) / n * 100)}%",
+         [("질문", rev_ex["question"]["url"]), ("카테고리", rev_ex["category"]["url"])]),
+        ("split", f"{len(ins.split3)}<span>/{n}</span>", "AI 6곳이 3갈래 이상으로 갈림", f"그중 {len(ins.all_diff)}건은 6곳 전부 다른 답",
+         [("질문", split_ex["question"]["url"])]),
+        ("unanimous", f"{len(ins.unanimous)}<span>/{n}</span>", "AI 6곳 만장일치", "6곳이 같은 이름을 1위로",
+         [("질문", uni_ex["question"]["url"])]),
+        ("zero", f"{len(ins.zero_pick)}<span>/{n}</span>", "지목 0곳인데 4주 종합 1위", "어느 AI도 1위로 안 꼽은 질문",
+         [("질문", zero_ex["question"]["url"]), ("카테고리", zero_ex["category"]["url"])]),
     ]
-    lis = "\n".join(
-        f'    <li><a href="insights/index.html#{key}"><strong class="fact-num">{num}</strong><span class="fact-text">{esc(text)}<em>{esc(sub)}</em></span></a></li>'
-        for key, num, text, sub in items
-    )
+    lis = []
+    for key, num, text, sub, glinks in items:
+        gl = " · ".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(lbl)} ↗</a>' for lbl, u in glinks)
+        lis.append(
+            f'    <li><a class="fact-main" href="insights/index.html#{key}"><strong class="fact-num">{num}</strong><span class="fact-text">{esc(text)}<em>{esc(sub)}</em></span></a>'
+            f'<span class="fact-src">GenRank · {gl}</span></li>'
+        )
     return f"""<section class="fact-strip" id="fact-strip" aria-labelledby="fact-strip-title">
   <div class="fact-strip-head">
     <h2 class="fact-strip-title" id="fact-strip-title">이번 주 {n}개 질문에서 발견한 반전 팩트</h2>
     <p class="fact-strip-src">GenRank.com API v2 · AI 6곳 응답 {n * 6}개 집계 · {esc(site.week_label)}</p>
   </div>
   <ul class="fact-list">
-{lis}
+{chr(10).join(lis)}
   </ul>
-  <p class="fact-more"><a class="btn-secondary btn-small" href="insights/index.html">AI 6곳 성향·일치도 리포트 보기</a> <span class="fact-more-note">단독 1위 지목률 · 모델 쌍 일치율 · 인용 출처 유형</span></p>
+  <p class="home-crosscheck"><a href="report/index.html"><strong>소비자 교차확인 리포트</strong> — AI 추천 1개만 믿으면 질문 1위를 <strong>{ins.single_miss_pct}%</strong>({ins.answers_total - ins.answers_answer}/{ins.answers_total}) 놓치고, 카테고리 4주 종합 1위와는 <strong>{ins.single_cat_miss_pct}%</strong>가 다릅니다. 구매·방문 전 체크리스트 · 주간 반전 랭킹 →</a></p>
 </section>"""
 
 
 def home_discover_html(site, today_slug: str) -> str:
     ins = site.insights
     revs = [p for p in ins.reversals if p["slug"] != today_slug] or ins.reversals
-    rev_ex = min(revs, key=lambda p: (p["category_rank"].get("rank") or 999, p["no"]))
+    rev_ex = ins.qa_example if ins.qa_example["slug"] != today_slug else min(revs, key=lambda p: (p["category_rank"].get("rank") or 999, p["no"]))
     rev_q = rev_ex["question"]
     rev_cat = rev_ex["category"]
     rev_top1 = rev_cat["top"][0]
     splits = [p for p in ins.split3 if p["slug"] != today_slug] or ins.split3
     split_links = " · ".join(
-        f'<a href="d/{p["date"]}/index.html">제 {p["no"]} 호 「{esc(p["question"]["text"])}」</a>'
+        f'<a href="d/{p["date"]}/index.html">제 {p["no"]} 호 「{esc(p["question"]["text"])}」</a> <a href="{esc(p["question"]["url"])}" target="_blank" rel="noopener">GenRank ↗</a>'
         for p in splits[:4]
     )
     zero_links = " · ".join(
-        f'<a href="d/{p["date"]}/index.html">제 {p["no"]} 호 「{esc(p["question"]["text"])}」</a>'
+        f'<a href="d/{p["date"]}/index.html">제 {p["no"]} 호 「{esc(p["question"]["text"])}」</a> <a href="{esc(p["question"]["url"])}" target="_blank" rel="noopener">GenRank ↗</a>'
         for p in ins.zero_pick[:4]
     )
     uni = ins.unanimous
     uni_rev = [p for p in uni if p.get("is_reversal")]
     uni_links = " · ".join(
-        f'<a href="d/{p["date"]}/index.html">제 {p["no"]} 호</a>' for p in uni
+        f'<a href="d/{p["date"]}/index.html">제 {p["no"]} 호</a> <a href="{esc(p["question"]["url"])}" target="_blank" rel="noopener">GenRank ↗</a>' for p in uni
     )
     stats_sorted = sorted(ins.model_stats, key=lambda m: (-m["unique"], -m["minority"]))
     top_unique = stats_sorted[0]
     top_minor = sorted(ins.model_stats, key=lambda m: (-m["minority"], m["name"]))[0]
     top_match = sorted(ins.model_stats, key=lambda m: (-m["match"], m["name"]))[0]
+    top_dom = ins.top_domain_info[0] if ins.top_domain_info else None
+    dom_ev = ""
+    if top_dom:
+        dom_ev = (f'<a href="{esc(top_dom["url"])}" target="_blank" rel="noopener nofollow">{esc(top_dom["domain"])} 원문 ↗</a> · '
+                  f'<a href="{esc(top_dom["q_url"])}" target="_blank" rel="noopener">이 도메인이 가장 많이 인용된 질문 제 {top_dom["q_no"]} 호 GenRank 원문 ↗</a> · ')
     cards = f"""    <article class="finding">
       <p class="finding-tag">발견 1 · 반전</p>
       <h3 class="finding-title">{len(ins.reversals)} / {ins.n} 질문에서 질문 1위와 카테고리 4주 종합 1위가 달랐다</h3>
       <p class="finding-body">질문 하나의 답은 4주간 AI 답변 24개에서 나오고, 카테고리 순위는 4주 합산입니다. 예를 들어 제 {rev_ex['no']} 호 「{esc(rev_q['text'])}」의 질문 1위는 <strong>{esc(rev_ex['answer']['display_name'])}</strong>(가중 언급률 {rev_ex['winner_stats']['weighted_pct']:g}%)이지만, {esc(rev_cat['name'])} 카테고리 4주 종합 1위는 <strong>{esc(rev_top1['name'])}</strong> {fmt_score(rev_top1['score'])}점이고, 이 질문의 1위 '{esc(rev_ex['answer']['display_name'])}'의 카테고리 순위는 {rev_ex['category_rank'].get('rank', '-')}위입니다.</p>
-      <p class="finding-ev">근거: <a href="d/{rev_ex['date']}/index.html">제 {rev_ex['no']} 호 문제</a> · <a href="q/{esc(rev_ex['slug'])}/index.html">질문 해설</a> · <a href="c/{esc(rev_cat['key'])}/index.html">{esc(rev_cat['name'])} 카테고리 순위</a> · <a href="{esc(rev_cat['url'])}" target="_blank" rel="noopener">GenRank.com 카테고리 원문 ↗</a></p>
+      <p class="finding-ev">근거: <a href="d/{rev_ex['date']}/index.html">제 {rev_ex['no']} 호 문제</a> · <a href="q/{esc(rev_ex['slug'])}/index.html">질문 해설</a> · <a href="c/{esc(rev_cat['key'])}/index.html">{esc(rev_cat['name'])} 카테고리 순위</a> · <a href="{esc(rev_q['url'])}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a> · <a href="{esc(rev_ex['answer']['url'])}" target="_blank" rel="noopener">{esc(rev_ex['answer']['display_name'])} 원문 ↗</a> · <a href="{esc(rev_cat['url'])}" target="_blank" rel="noopener">GenRank.com 카테고리 원문 ↗</a></p>
     </article>
     <article class="finding">
       <p class="finding-tag">발견 2 · 의견 갈림</p>
@@ -853,7 +1008,13 @@ def home_discover_html(site, today_slug: str) -> str:
       <p class="finding-tag">발견 5 · 모델 성향</p>
       <h3 class="finding-title">가장 독자적인 답은 {esc(top_unique['name'])} — 30질문 중 {top_unique['unique']}번을 혼자만 골랐다</h3>
       <p class="finding-body">{esc(top_unique['name'])}는 단독 1위 지목률 {top_unique['unique_pct']}%(단 1곳만 고른 답)로 가장 독자적이고, {esc(top_minor['name'])}는 {top_minor['minority']}/{top_minor['ok_n']} 질문({top_minor['minority_pct']}%)에서 다수와 다른 답을 골랐습니다. 질문 1위 적중은 {esc(top_match['name'])}가 {top_match['match']}/{top_match['ok_n']}로 가장 높았습니다. AI 6곳 응답에 붙은 인용 출처는 모두 {ins.cite_total}개({ins.cite_domains}개 도메인)입니다.</p>
-      <p class="finding-ev">근거: <a href="insights/index.html#models">모델별 성향 표</a> · <a href="insights/index.html#pairs">모델 쌍 일치율</a> · <a href="insights/index.html#citations">인용 출처 유형</a></p>
+      <p class="finding-ev">근거: <a href="insights/index.html#models">모델별 성향 표</a> · <a href="insights/index.html#sources">인용 출처 생태계</a> · <a href="insights/index.html#pairs">모델 쌍 일치율</a> · <a href="{esc(top_unique['example_unique']['question']['url'])}" target="_blank" rel="noopener">단독 1위 예시 질문 원문 ↗</a></p>
+    </article>
+    <article class="finding">
+      <p class="finding-tag">발견 6 · 출처 생태계</p>
+      <h3 class="finding-title">인용 {ins.cite_total}개 중 {esc(top_dom['domain']) if top_dom else '-'}가 {ins.blog_naver_pct}% — 같은 출처를 본 모델 쌍은 같은 1위를 {ins.shared_same_pct}% vs {ins.noshare_same_pct}%로 더 자주 골랐다</h3>
+      <p class="finding-body">AI 6곳 응답 180개에 붙은 인용 출처 {ins.cite_total}개는 {ins.cite_domains}개 도메인에서 나왔고, 상위 3개 도메인이 전체의 {ins.top3_domain_share}%뿐입니다. 가장 많이 인용된 {esc(top_dom['domain']) if top_dom else '-'}({top_dom['count'] if top_dom else 0}회 · {ins.blog_naver_q}/{ins.n} 질문)가 들어 있는 네이버 블로그·카페를 네이버 AI 두 곳이 집중 인용합니다({', '.join(f"{m['name']} {m['naver_blog']}회" for m in ins.model_stats if m['naver_blog'])}). 같은 출처를 함께 인용한 모델 쌍은 같은 이름을 1위로 꼽을 확률이 {ins.shared_same_pct}%({ins.shared_same}/{ins.shared_same + ins.shared_diff}), 함께 인용하지 않은 쌍은 {ins.noshare_same_pct}%({ins.noshare_same}/{ins.noshare_same + ins.noshare_diff})였습니다. 반면 인용 수가 많은 답이 정답을 더 맞히지는 않았습니다(정답 {ins.cite_correct_per}개 vs 다른 답 {ins.cite_wrong_per}개 인용).</p>
+      <p class="finding-ev">근거: {dom_ev}<a href="insights/index.html#sources">출처 생태계 전체 분석</a></p>
     </article>"""
     return f"""<section class="home-discover" id="discover" aria-labelledby="discover-title">
   <h2 class="home-sec-title" id="discover-title">이번 주 {ins.n}개 질문을 데이터로 읽으면 — 발견한 것</h2>
@@ -907,13 +1068,13 @@ def home_preview_html(site, today_slug: str) -> str:
       <dl class="compare">
         <div>
           <dt>이 질문의 1위</dt>
-          <dd>{esc(ans['display_name'])}</dd>
-          <dd class="sub">4주간 AI 답변 {ws['trials']}개 중 {ws['mentions']}개 언급 · 가중 언급률 {ws['weighted_pct']:g}%</dd>
+          <dd>{esc(ans['display_name'])} <a class="src-link" href="{esc(ex['question']['url'])}" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a></dd>
+          <dd class="sub">4주간 AI 답변 {ws['trials']}개 중 {ws['mentions']}개 언급 · 가중 언급률 {ws['weighted_pct']:g}% <a class="src-link" href="{esc(ex['question']['url'])}" target="_blank" rel="noopener">언급 원문 ↗</a></dd>
         </div>
         <div>
           <dt>{esc(cat['name'])} 카테고리 4주 종합 1위</dt>
-          <dd>{esc(top1['name'])} {fmt_score(top1['score'])}점</dd>
-          <dd class="sub">'{esc(ans['display_name'])}'의 카테고리 순위는 {cr.get('rank', '-')}위({fmt_score(cr.get('score'))}점) · 전체 {cr['total']:,}개 중</dd>
+          <dd>{esc(top1['name'])} {fmt_score(top1['score'])}점 <a class="src-link" href="{esc(cat['url'])}" target="_blank" rel="noopener">GenRank 카테고리 원문 ↗</a></dd>
+          <dd class="sub">'{esc(ans['display_name'])}'의 카테고리 순위는 {cr.get('rank', '-')}위({fmt_score(cr.get('score'))}점) · 전체 {cr['total']:,}개 중 <a class="src-link" href="{esc(cat['url'])}" target="_blank" rel="noopener">순위 원문 ↗</a></dd>
         </div>
       </dl>
       <p class="twist-links">AI 답변 인용 출처: {cite_links} · <a href="{esc(ex['question']['url'])}" target="_blank" rel="noopener">GenRank 질문 페이지 ↗</a> · <a href="{esc(cat['url'])}" target="_blank" rel="noopener">GenRank 카테고리 순위 ↗</a> · <a href="{esc(ans['url'])}" target="_blank" rel="noopener">GenRank {esc(ans['display_name'])} 페이지 ↗</a></p>
@@ -941,9 +1102,11 @@ def build_home(site: Site, today: dt.date):
     meta = site.meta
     mode = "daily"
     game = game_section_html(p, meta, root, mode, site.di_by_slug.get(p["slug"]))
+    ins = site.insights
     intro = f"""<div class="home-intro">
   <p class="home-lede">AI 6곳이 뽑은 <strong>오늘의 1위</strong>를 5번 안에 맞혀 보세요. 매일 아침 새 문제, 하루 한 판.</p>
-  <p class="home-sub">질문 하나에 AI 6곳이 실제로 한 답을 모아, 4주 동안 가장 많이 1위로 불린 이름을 맞히는 1분 게임입니다. 맞힌 뒤에야 왜 그 이름이 1위인지 — 6곳의 의견 분포와 카테고리 4주 종합 1위와의 차이 — 가 열립니다.</p>
+  <p class="home-sub"><strong>AI 추천 1개만 믿으면 {round(len(ins.reversals) / ins.n * 100)}% 확률로 반전을 놓칩니다</strong> — 질문 하나에 AI 6곳이 실제로 한 답을 모아, 4주 동안 가장 많이 1위로 불린 이름을 맞히는 1분 게임. <a href="report/index.html">소비자 교차확인 리포트 →</a> <strong>출근길 지하철 1분, 치과·배달·여행지를 정하기 전날 밤</strong>에 여세요.</p>
+  <p class="home-habit"><span>매일 자정 새 질문</span><span>연속 Streak</span><span>주간 반전 랭킹</span><span>체크리스트 저장</span></p>
 </div>"""
     main = "\n".join([
         intro,
@@ -1160,6 +1323,9 @@ def _ins_q_row(site, p, *, extra_links: bool = True) -> str:
     tag = '<span class="tag tag-seal">반전</span>' if p.get("is_reversal") else ""
     links = (
         f' · <a href="../d/{p["date"]}/index.html">문제 풀기</a> · <a href="../q/{esc(p["slug"])}/index.html">해설</a>'
+        f' · GenRank: <a href="{esc(p["question"]["url"])}" target="_blank" rel="noopener">질문 원문 ↗</a>'
+        f' · <a href="{esc(p["category"]["url"])}" target="_blank" rel="noopener">카테고리 ↗</a>'
+        f' · <a href="{esc(p["answer"]["url"])}" target="_blank" rel="noopener">{esc(p["answer"]["display_name"])} 브랜드 ↗</a>'
     ) if extra_links else ""
     return (
         f'        <li class="ins-q"><span class="ins-q-no">제 {p["no"]} 호</span>'
@@ -1167,6 +1333,221 @@ def _ins_q_row(site, p, *, extra_links: bool = True) -> str:
         f'<br><span class="list-sub">{esc(p["category"]["name"])} · 질문 1위 {esc(p["answer"]["display_name"])} vs 카테고리 종합 1위 {esc(top1["name"])} · {esc(p["date_label"])}{links}</span></span>'
         f'<span class="ins-q-di"><strong>{d["di"]:g}</strong><span class="di-of">/100</span><br><span class="list-sub">{esc(d["band"])} · {d["distinct"]}갈래 · 지목 {d["top1_answer"]}곳</span></span></li>'
     )
+
+
+def _gl(url: str, label: str = "GenRank 원문") -> str:
+    """데이터 숫자 바로 옆에 붙이는 GenRank.com 원문 링크."""
+    return f'<a class="src-link" href="{esc(url)}" target="_blank" rel="noopener">{esc(label)} ↗</a>'
+
+
+def checklist_text(site: Site, p: dict) -> str:
+    """구매·방문 전 교차확인 체크리스트 텍스트(원클릭 복사용)."""
+    ins = site.insights
+    d = site.di_by_slug[p["slug"]]
+    cat = p["category"]
+    top1 = cat["top"][0] if cat["top"] else {"name": "-", "score": None}
+    ans = p["answer"]
+    ws = p["winner_stats"]
+    cr = p["category_rank"]
+    rank_txt = f"{cr['rank']}위({fmt_score(cr['score'])}점)" if cr.get("rank") else "카테고리 100위 밖"
+    return (
+        f"[오늘의 1위 · 소비자 교차확인 체크리스트] 제 {p['no']} 호 · {p['date_label']}\n"
+        f"질문: {p['question']['text']}\n"
+        f"1) 질문 1위(4주 언급): {ans['display_name']} · 가중 언급률 {ws['weighted_pct']:g}% ({ws['mentions']}/{ws['trials']} 답변) · GenRank 질문 원문: {p['question']['url']}\n"
+        f"2) {cat['name']} 카테고리 4주 종합 1위: {top1['name']} {fmt_score(top1['score'])}점 · GenRank 카테고리: {cat['url']}\n"
+        f"3) 이 질문 1위의 카테고리 순위: {rank_txt} · 전체 {cr['total']:,}개 중 · GenRank 브랜드: {ans['url']}\n"
+        f"4) AI 6곳 이번 주 1위 지목: {p['agreement']['top1_answer']}/6곳 · 갈림 지수 {d['di']:g}/100({d['band']}) · 인용 출처 {len(p.get('citations', []))}개\n"
+        f"5) 결정 전 확인: 1)과 2)가 같은 이름인지 보고, 다르면 다른 이름도 비교하세요. AI 추천은 품질·판매 순위가 아닙니다.\n"
+        f"출처: GenRank.com · {site.week_label} · 방법론 v{site.meta.get('methodology_version', '')}"
+    )
+
+
+def build_report(site: Site):
+    root = "../"
+    meta = site.meta
+    ins = site.insights
+    n = ins.n
+    ps = sorted(site.puzzles, key=lambda x: x["no"])
+    ex = ins.qa_example
+    rev_pct = round(len(ins.reversals) / n * 100) if n else 0
+    miss = ins.answers_total - ins.answers_answer
+    cat_miss = ins.answers_total - ins.answers_cat1
+    worst = ins.weekly_ranking[0] if ins.weekly_ranking else None
+    today_p = ps[0]
+    next_p = ps[1] if len(ps) > 1 else ps[0]
+
+    # ---- 1) 핵심 수치 4장 (숫자 옆에 GenRank 원문 링크) ----
+    hero_cards = [
+        (f"{rev_pct}%", f"{len(ins.reversals)} / {n}",
+         "질문 1위 ≠ 카테고리 4주 종합 1위",
+         f"질문 하나의 답과 카테고리 4주 합산 1위가 다른 질문",
+         f'{_gl(ex["question"]["url"], "질문 원문")} · {_gl(ex["category"]["url"], "카테고리 원문")}'),
+        (f"{ins.single_miss_pct}%", f"{miss} / {ins.answers_total}",
+         "AI 하나의 1위 추천이 질문 1위를 놓침",
+         "AI 6곳 응답 180개를 각각 '이 한 곳만 믿는다'고 보고 계산",
+         f'{_gl(next((m["example_unique"]["question"]["url"] for m in ins.model_stats), ex["question"]["url"]), "단독 1위 예시 원문")} · {_gl(ex["question"]["url"], "질문 원문")}'),
+        (f"{ins.single_cat_miss_pct}%", f"{cat_miss} / {ins.answers_total}",
+         "AI 하나의 1위 추천이 카테고리 4주 종합 1위와 다름",
+         "4주 누적 카테고리 1위와 같은 이름을 꼽은 답은 19/180뿐",
+         f'{_gl(ex["category"]["url"], "카테고리 순위 원문")} · {_gl(ex["answer"]["url"], "브랜드 원문")}'),
+        (f"{round(ins.answer_outside_top10 / n * 100)}%", f"{ins.answer_outside_top10} / {n}",
+         "질문 1위가 카테고리 4주 종합 10위 밖",
+         f"3위 밖까지 넓히면 {ins.answer_outside_top3}/{n}({round(ins.answer_outside_top3 / n * 100)}%)",
+         f'{_gl(worst["p"]["question"]["url"], "주간 반전 1위 질문 원문") if worst else ""} · {_gl(worst["p"]["category"]["url"], "카테고리 원문") if worst else ""}'),
+    ]
+    hero_html = "\n".join(
+        f'      <div class="ins-stat"><dt>{esc(label)}</dt><dd class="ins-stat-num">{esc(num)}</dd><dd class="sub">{esc(small)} · {esc(sub)}</dd><dd class="sub ins-stat-src">{src}</dd></div>'
+        for num, small, label, sub, src in hero_cards
+    )
+
+    # ---- 2) 모델별 '하나만 믿으면' 표 ----
+    model_rows = []
+    for m in sorted(ins.model_stats, key=lambda x: (x["miss"], x["name"])):
+        model_rows.append(
+            f'        <tr><th scope="row">{esc(m["name"])}<br><span class="list-sub">{esc(m["provider"])} · 가중치 {m["weight_pct"]}%</span></th>'
+            f'<td class="num">{m["miss"]} / {m["ok_n"]}<br><span class="list-sub">{round(m["miss"] / m["ok_n"] * 100) if m["ok_n"] else 0}%</span></td>'
+            f'<td class="num">{m["cat_match"]} / {m["ok_n"]}<br><span class="list-sub">{round(m["cat_match"] / m["ok_n"] * 100) if m["ok_n"] else 0}%</span></td>'
+            f'<td class="num">{m["zero_cite"]} / {m["ok_n"]}<br><span class="list-sub">인용 없는 답</span></td>'
+            f'<td><a href="{esc(m["example"]["question"]["url"])}" target="_blank" rel="noopener">제 {m["example"]["no"]} 호 질문 원문 ↗</a><br>'
+            f'<span class="list-sub"><a href="{esc(m["example_unique"]["question"]["url"])}" target="_blank" rel="noopener">단독 1위 제 {m["example_unique"]["no"]} 호 ↗</a></span></td></tr>'
+        )
+    model_table = "\n".join(model_rows)
+
+    # ---- 3) 교차확인 체크리스트 예시(제 N 호) ----
+    q = ex
+    ans = q["answer"]
+    cat = q["category"]
+    top1 = cat["top"][0] if cat["top"] else {"name": "-", "score": None}
+    cr = q["category_rank"]
+    di = site.di_by_slug[q["slug"]]
+    ex_check = checklist_text(site, q)
+    ex_steps = f"""      <ol class="check-steps">
+        <li class="check-step"><span class="check-n">1</span><div><strong>질문 1위(4주 언급) 확인</strong> — 「{esc(q['question']['text'])}」의 1위는 <strong>{esc(ans['display_name'])}</strong>(가중 언급률 {q['winner_stats']['weighted_pct']:g}%, {q['winner_stats']['mentions']}/{q['winner_stats']['trials']} 답변).</div><div class="check-src">{_gl(q['question']['url'], 'GenRank 질문 원문')} · {_gl(ans['url'], 'GenRank ' + ans['display_name'] + ' 페이지')} · <a href="{root}q/{esc(q['slug'])}/index.html">이 사이트 질문 해설</a></div></li>
+        <li class="check-step"><span class="check-n">2</span><div><strong>{esc(cat['name'])} 카테고리 4주 종합 1위와 비교</strong> — 종합 1위는 <strong>{esc(top1['name'])}</strong> {fmt_score(top1['score'])}점. 이 질문 1위 '{esc(ans['display_name'])}'는 카테고리 {cr.get('rank', '-')}위({fmt_score(cr.get('score'))}점) · 전체 {cr['total']:,}개 중.</div><div class="check-src">{_gl(cat['url'], 'GenRank 카테고리 순위 원문')} · {_gl(cat['week_url'], '이 측정 주 순위')} · <a href="{root}c/{esc(cat['key'])}/index.html">카테고리 해설</a></div></li>
+        <li class="check-step"><span class="check-n">3</span><div><strong>AI 6곳의 이번 주 1위 지목과 인용 출처 확인</strong> — {q['agreement']['top1_answer']}/6곳이 이 이름을 1위로 지목(갈림 지수 {di['di']:g}/100 · {esc(di['band'])}), 답변에 붙은 인용 출처 {len(q.get('citations', []))}개.</div><div class="check-src"><a href="{root}q/{esc(q['slug'])}/index.html#citations">인용 출처 보기</a> · <a href="{root}insights/index.html#sources">출처 생태계 분석</a></div></li>
+        <li class="check-step"><span class="check-n">4</span><div><strong>다른 이름과 비교하고 결정</strong> — 2위·3위 이름과 가격·후기를 함께 보고, AI 추천은 품질·판매 순위가 아님을 기억하세요.</div><div class="check-src"><a href="{root}d/{q['date']}/index.html">제 {q['no']} 호에서 6곳 분포 보기</a> · <a href="{root}find/index.html?q={urllib.parse.quote(ans['display_name'])}">같은 이름이 나온 다른 질문 검색</a></div></li>
+      </ol>
+      <div class="checklist-box"><pre class="checklist-text" id="checklist-example">{esc(ex_check)}</pre><p class="checklist-actions"><button class="btn-secondary checklist-copy" type="button" data-copy="{esc(ex_check)}" data-no="{q['no']}" data-slug="{esc(q['slug'])}">이 체크리스트 복사·저장</button> <span class="hub-copy-note" id="checklist-note" role="status" aria-live="polite"></span></p></div>"""
+
+    # ---- 4) 주간 반전 랭킹 (상위 10) ----
+    rank_rows = []
+    for w in ins.weekly_ranking[:10]:
+        p = w["p"]
+        c = p["category"]
+        t1 = c["top"][0]
+        rank_txt = f"{w['rank']}위" if w.get("rank") else "100위 밖"
+        rank_rows.append(
+            f'        <li class="rank-row"><span class="rank-no">{w["i"]}</span>'
+            f'<span class="rank-main"><a href="{root}d/{p["date"]}/index.html">제 {p["no"]} 호 「{esc(p["question"]["text"])}」</a>'
+            f'<br><span class="list-sub">{esc(c["name"])} · 질문 1위 <strong>{esc(p["answer"]["display_name"])}</strong> {_gl(p["question"]["url"], "질문 원문")}'
+            f' vs 카테고리 4주 종합 1위 <strong>{esc(t1["name"])}</strong> {fmt_score(t1["score"])}점 {_gl(c["url"], "카테고리 원문")}'
+            f' · 질문 1위의 카테고리 순위 <strong>{rank_txt}</strong>({fmt_score(p["category_rank"].get("score"))}점) · 점수 차 {w["gap"]:g} · {_gl(p["answer"]["url"], "브랜드 원문")}</span></span></li>'
+        )
+    ranking_html = "\n".join(rank_rows)
+
+    # ---- 5) 30개 질문 교차확인 표 ----
+    all_rows = []
+    for p in ps:
+        c = p["category"]
+        t1 = c["top"][0]
+        cr2 = p["category_rank"]
+        d2 = site.di_by_slug[p["slug"]]
+        rev_tag = '<span class="tag tag-seal">반전</span>' if p.get("is_reversal") else '<span class="tag">일치</span>'
+        rank_txt = f"{cr2['rank']}위" if cr2.get("rank") else "100위 밖"
+        txt = checklist_text(site, p)
+        all_rows.append(
+            f'        <tr><td class="num">{p["no"]}</td>'
+            f'<td><a href="{root}d/{p["date"]}/index.html">{esc(p["question"]["text"])}</a> {rev_tag}<br><span class="list-sub">{esc(p["date_label"])} · {esc(c["name"])} · {_gl(p["question"]["url"], "GenRank 질문")}</span></td>'
+            f'<td><a href="{root}e/{esc(p["answer"]["slug"])}/index.html">{esc(p["answer"]["display_name"])}</a><br><span class="list-sub">{p["winner_stats"]["weighted_pct"]:g}% · {_gl(p["answer"]["url"], "브랜드 원문")}</span></td>'
+            f'<td>{esc(t1["name"])} {fmt_score(t1["score"])}점<br><span class="list-sub">{_gl(c["url"], "카테고리 순위")}</span></td>'
+            f'<td class="num">{rank_txt}<br><span class="list-sub">갈림 {d2["di"]:g}</span></td>'
+            f'<td><button class="btn-secondary btn-small checklist-copy" type="button" data-copy="{esc(txt)}" data-no="{p["no"]}" data-slug="{esc(p["slug"])}">체크리스트 복사</button></td></tr>'
+        )
+    all_table = "\n".join(all_rows)
+
+    # ---- 6) 습관 루프 ----
+    loop_html = f"""    <div class="loop-grid">
+      <div class="loop-card"><p class="loop-k">매일</p><h4>자정에 새 질문 1개</h4><p>오늘은 제 {today_p['no']} 호 「{esc(today_p['question']['text'])}」, 다음은 제 {next_p['no']} 호({next_p['date_label']}). <a href="{root}d/{next_p['date']}/index.html">다음 문제 미리 보기</a> · <a href="{esc(today_p['question']['url'])}" target="_blank" rel="noopener">오늘 질문 GenRank 원문 ↗</a></p></div>
+      <div class="loop-card"><p class="loop-k">연속</p><h4>연속 정답 기록(Streak) · 점수</h4><p>맞히면 1,000점부터 200점씩 줄어 5번째 200점. 연속 일수·누적 점수는 이 브라우저(localStorage)에만 쌓이고 헤더에 <strong>연속 N일</strong>로 보입니다. <a href="{root}index.html">오늘 기록 시작</a></p></div>
+      <div class="loop-card"><p class="loop-k">매주</p><h4>주간 반전 랭킹 · 체크리스트 저장</h4><p>질문 1위와 카테고리 4주 종합 1위가 가장 크게 어긋난 질문을 매주 <a href="#ranking">주간 반전 랭킹</a>으로 다시 계산합니다. 체크리스트는 복사하면서 이 브라우저에 저장됩니다.</p></div>
+    </div>
+    <div class="saved-box" id="saved-box" aria-live="polite">아직 저장한 체크리스트가 없습니다. 아래 표에서 <strong>체크리스트 복사</strong>를 누르면 여기에 쌓입니다.</div>"""
+
+    main = f"""<article class="article article-wide">
+  <p class="crumb"><a href="{root}index.html">오늘의 1위</a> › 소비자 교차확인 리포트</p>
+  <p class="eyebrow">소비자 교차확인 리포트 · {n}개 질문 · AI 6곳 응답 {n * 6}개 · {esc(site.week_label)}</p>
+  <h1>AI 추천 1개만 믿으면, 10번 중 9번 반전을 놓칩니다</h1>
+  <p class="lede">치과·배달·여행지·브랜드를 정하기 전에 AI 하나의 추천만 보고 결정하면 무엇을 놓치는지, <strong>GenRank.com API v2의 질문 {n}개와 AI 6곳 응답 {n * 6}개</strong>로 계산했습니다. 질문 하나의 1위와 카테고리 4주 종합 1위가 다른 질문이 <strong>{len(ins.reversals)}/{n}({rev_pct}%)</strong>이고, AI 한 곳의 이번 주 1위 추천은 <strong>{ins.single_miss_pct}%({miss}/{ins.answers_total})</strong>에서 질문 1위를 놓쳤습니다. 구매·방문 전에 이 리포트의 체크리스트로 교차확인하세요.</p>
+
+  <section class="reveal-section" id="headline">
+    <h3><span class="sec-no">1</span> 한눈에 — AI 추천 하나만 믿으면 놓치는 것</h3>
+    <dl class="ins-stats report-stats">
+{hero_html}
+    </dl>
+    <p class="ins-def"><strong>계산 방법</strong> — 질문 1위: GenRank.com 질문 페이지에 표시되는 4주 언급 1위(이 사이트가 2026-12-22에 직접 확인해 고정). 카테고리 4주 종합 1위: GenRank.com 카테고리 랭킹의 4주 종합 1위. 'AI 하나의 1위 추천'은 각 질문 응답에서 그 AI가 첫 번째로 꼽은 이름입니다. 모든 수치는 <code>data/puzzles.json</code>의 API v2 응답에서 빌드할 때마다 자동 계산합니다.</p>
+  </section>
+
+  <section class="reveal-section" id="why">
+    <h3><span class="sec-no">2</span> 왜 하나만 믿으면 놓치나 — 1개 답과 4주 종합의 차이</h3>
+    <p class="sec-lede">질문 하나의 1위는 최대 24개 AI 답변에서 나오고, 카테고리 4주 종합 순위는 그 카테고리 전체 이름의 4주 합산입니다. AI 한 곳의 이번 주 1위는 '이번 주 한 번의 답'이라, 질문 1위를 놓치는 질문이 모델마다 {min(m['miss'] for m in ins.model_stats)}~{max(m['miss'] for m in ins.model_stats)}개/{n}, 카테고리 4주 종합 1위와 같은 이름을 꼽은 질문은 {min(m['cat_match'] for m in ins.model_stats)}~{max(m['cat_match'] for m in ins.model_stats)}개/{n}뿐입니다.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="모델별 AI 하나만 믿으면 놓치는 질문 표 (옆으로 밀어 보기)">
+      <table class="ins-table report-table">
+        <caption class="sr-only">AI 6곳을 각각 하나만 믿었을 때 질문 1위를 놓친 질문 수, 카테고리 4주 종합 1위와 같은 답, 인용 출처 없는 답, 대표 GenRank 원문</caption>
+        <thead><tr><th scope="col">AI 한 곳만 믿으면</th><th scope="col">질문 1위 놓침</th><th scope="col">카테고리 4주 1위와 같은 답</th><th scope="col">인용 출처 없는 답</th><th scope="col">GenRank 원문</th></tr></thead>
+        <tbody>
+{model_table}
+        </tbody>
+      </table>
+    </div>
+    <p class="ins-def"><strong>읽는 법</strong> — '질문 1위 놓침'은 그 AI가 이번 주 1위로 꼽은 이름이 그 질문의 1위(정답)와 다친 질문 수입니다. '카테고리 4주 1위와 같은 답'은 그 AI의 1위가 GenRank 카테고리 4주 종합 1위와 같은 이름을 꼽은 질문 수입니다. 같은 표의 '인용 출처 없는 답'은 그 AI가 출처 없이 답한 질문 수(Claude Haiku 5.5는 {next((m["zero_cite"] for m in ins.model_stats if m["name"].startswith("Claude")), "-")}개, 네이버 AI 브리핑은 {next((m["zero_cite"] for m in ins.model_stats if "브리핑" in m["name"]), "-")}개)로, 출처를 얼마나 다는지도 모델마다 다릅니다. <a href="{root}insights/index.html#sources">출처 생태계 분석 전체 보기</a></p>
+  </section>
+
+  <section class="reveal-section" id="checklist">
+    <h3><span class="sec-no">3</span> 구매·방문 전 3단계 교차확인 체크리스트</h3>
+    <p class="sec-lede">아래는 제 {q['no']} 호 「{esc(q['question']['text'])}」 실제 데이터로 만든 교차확인 체크리스트입니다. 각 단계의 숫자를 누르면 GenRank.com 원문으로 바로 갑니다.</p>
+{ex_steps}
+    <p class="ins-def"><strong>30개 질문 전체</strong> — 아래 <a href="#all">전체 교차확인 표</a>의 각 행에서 <strong>체크리스트 복사</strong>를 누르면 그 질문의 체크리스트가 클립보드에 복사되고 이 브라우저에 저장됩니다(계정·서버 없음).</p>
+  </section>
+
+  <section class="reveal-section" id="ranking">
+    <h3><span class="sec-no">4</span> 주간 반전 랭킹 — 이번 주 가장 크게 뒤집힌 질문 {len(ins.weekly_ranking)}개 중 상위 10</h3>
+    <p class="sec-lede">질문 1위가 카테고리 4주 종합 1위와 다른 질문(반전)을, 질문 1위의 카테고리 종합 순위가 낮을수록(순위 숫자가 클수록)·두 점수의 차가 클수록 위에 오도록 정렬했습니다. 매주 새 측정 주와 함께 다시 계산됩니다.</p>
+    <ol class="rank-list rank-reversal">
+{ranking_html}
+    </ol>
+  </section>
+
+  <section class="reveal-section" id="loop">
+    <h3><span class="sec-no">5</span> 매일 다시 오는 이유 — 습관 루프</h3>
+{loop_html}
+  </section>
+
+  <section class="reveal-section" id="all">
+    <h3><span class="sec-no">6</span> 30개 질문 교차확인 표 전체</h3>
+    <p class="sec-lede">모든 숫자 옆에 GenRank.com 원문 링크를 붙였습니다. 질문 1위와 카테고리 4주 종합 1위가 얼마나 어긋나는지 한 표에서 비교하고, 체크리스트를 복사해 두세요.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="30개 질문 교차확인 표 (옆으로 밀어 보기)">
+      <table class="ins-table report-all-table">
+        <caption class="sr-only">30개 질문의 질문 1위, 카테고리 4주 종합 1위, 카테고리 순위, 갈림 지수와 체크리스트 복사</caption>
+        <thead><tr><th scope="col">호</th><th scope="col">질문 · GenRank 원문</th><th scope="col">질문 1위 · 원문</th><th scope="col">카테고리 4주 종합 1위 · 원문</th><th scope="col">카테고리 순위 · 갈림</th><th scope="col">체크리스트</th></tr></thead>
+        <tbody>
+{all_table}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="result-footnote">{esc(site.week_label)} · 방법론 v{esc(meta.get('methodology_version', ''))} · 데이터: GenRank.com API v2 ({n}개 질문 · AI 6곳 응답 {n * 6}개) · 정적 스냅샷 {esc(site.generated)}. 교차확인 확률·출처 통계는 이 사이트가 API 응답으로 직접 계산한 2차 통계입니다.</p>
+  <p class="result-disclaimer">{esc(site.disclaimer)} 출처: <a href="{esc(meta.get('source_url'))}" target="_blank" rel="noopener">GenRank.com</a></p>
+  <p class="result-next"><a href="{root}index.html">오늘의 문제 풀기</a> · <a href="{root}insights/index.html">AI 6곳 성향·출처 리포트</a> · <a href="{root}find/index.html">브랜드·카테고리 찾아보기</a> · <a href="{root}archive/index.html">전체 질문 보기</a></p>
+</article>"""
+    html_text = site.page(
+        title="소비자 교차확인 리포트 — AI 추천 1개만 믿으면 놓치는 확률 | 오늘의 1위",
+        description=f"GenRank.com API v2 실데이터 30개 질문·AI 6곳 응답 180개로 계산한 소비자 교차확인 리포트. 질문 1위와 카테고리 4주 종합 1위가 {len(ins.reversals)}/30({rev_pct}%)에서 다르고, AI 하나의 1위 추천은 {ins.single_miss_pct}%에서 질문 1위를 놓칩니다. 구매·방문 전 교차확인 체크리스트·주간 반전 랭킹.",
+        rel_url="report/", og_image="assets/og/report.png", root=root, active="report",
+        date_line=f"소비자 교차확인 리포트 · {n}개 질문", main_html=main, body_class="page-report",
+        page_data={"type": "report", "root": root},
+    )
+    site.write("report/index.html", html_text)
 
 
 def build_insights(site: Site):
@@ -1206,7 +1587,8 @@ def build_insights(site: Site):
         f'<td class="num">{m["unique"]}<br><span class="list-sub">{m["unique_pct"]}%</span></td>'
         f'<td class="num">{m["minority"]}<br><span class="list-sub">{m["minority_pct"]}%</span></td>'
         f'<td class="num">{m["cites_per_q"]:g}<br><span class="list-sub">총 {m["cites"]}개</span></td>'
-        f'<td class="num">{m["zero_cite"]}</td></tr>'
+        f'<td class="num">{m["zero_cite"]}</td>'
+        f'<td><a href="{esc(m["example"]["question"]["url"])}" target="_blank" rel="noopener">제 {m["example"]["no"]} 호 질문 원문 ↗</a><br><span class="list-sub"><a href="{esc(m["example_unique"]["question"]["url"])}" target="_blank" rel="noopener">단독 1위 제 {m["example_unique"]["no"]} 호 ↗</a></span></td></tr>'
         for m in sorted(ins.model_stats, key=lambda m: (-m["match"], -m["unique"], m["name"]))
     )
 
@@ -1214,7 +1596,10 @@ def build_insights(site: Site):
     pair_rows = "".join(
         f'        <li class="pair-row"><span class="pair-names">{esc(x["a"])} ↔ {esc(x["b"])}</span>'
         f'<span class="pair-bar" aria-hidden="true"><span style="width:{x["pct"]}%"></span></span>'
-        f'<span class="pair-pct"><strong>{x["pct"]}%</strong> <span class="list-sub">{x["same"]}/{x["total"]}</span></span></li>'
+        f'<span class="pair-pct"><strong>{x["pct"]}%</strong> <span class="list-sub">{x["same"]}/{x["total"]}</span></span>'
+        + (f'<a class="pair-src" href="{esc(x["ex_same"]["question"]["url"])}" target="_blank" rel="noopener">같은 답 제 {x["ex_same"]["no"]} 호 GenRank ↗</a>' if x.get("ex_same") else '<span class="pair-src"></span>')
+        + (f'<a class="pair-src" href="{esc(x["ex_diff"]["question"]["url"])}" target="_blank" rel="noopener">다른 답 제 {x["ex_diff"]["no"]} 호 GenRank ↗</a>' if x.get("ex_diff") else '<span class="pair-src"></span>')
+        + '</li>'
         for x in ins.pairs
     )
 
@@ -1223,12 +1608,33 @@ def build_insights(site: Site):
     cite_rows = [(short_type.get(t["type"], t["type"]), t["pct"]) for t in ins.cite_types]
     cite_svg = svg_hbar_chart(cite_rows, max_value=100, aria_label="인용 출처 도메인 유형별 비율 (%)", label_w=132, bar_w=196, font=12.5)
     cite_type_rows = "".join(
-        f'        <li><span class="rank-name">{esc(t["type"])}</span> <span class="list-sub">{t["count"]}개 인용 · {t["pct"]}%</span></li>'
+        f'        <li><span class="rank-name">{esc(t["type"])}</span> <span class="list-sub">{t["count"]}개 인용 · {t["pct"]}%</span>'
+        + (f' · <a class="list-sub" href="{esc(ins.cite_type_q[t["type"]]["url"])}" target="_blank" rel="noopener">대표 질문 제 {ins.cite_type_q[t["type"]]["no"]} 호 GenRank 원문 ↗</a>' if t["type"] in ins.cite_type_q else "")
+        + '</li>'
         for t in ins.cite_types
     )
     top_domain_rows = "".join(
-        f'        <li><span class="rank-num">{i}</span><span class="rank-name">{esc(dom)}</span><span class="rank-score">{cnt}회</span></li>'
-        for i, (dom, cnt) in enumerate(ins.top_domains, 1)
+        f'        <li><span class="rank-num">{i}</span><span class="rank-name">{esc(d["domain"])} <a class="list-sub" href="{esc(d["url"])}" target="_blank" rel="noopener nofollow">인용된 출처 원문 ↗</a><br>'
+        f'<span class="list-sub">{esc(d["type"])} · 가장 많이 인용된 질문 제 {d["q_no"]} 호 「{esc(d["q_text"])}」 · <a href="{esc(d["q_url"])}" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a></span></span><span class="rank-score">{d["count"]}회<br><span class="list-sub">{d["pct"]}%</span></span></li>'
+        for i, d in enumerate(ins.top_domain_info, 1)
+    )
+
+    # ---- v3: 출처 생태계 — 어떤 출처가 답을 갈랐나 ----
+    src_model_rows = "".join(
+        f'        <tr><th scope="row">{esc(m["name"])}</th>'
+        f'<td class="num">{m["cites"]}<br><span class="list-sub">답당 {m["cites_per_q"]:g}개</span></td>'
+        f'<td class="num">{m["zero_cite"]} / {m["ok_n"]}</td>'
+        f'<td class="num">{m["naver_blog"]}</td>'
+        f'<td><a href="{esc(m["example"]["question"]["url"])}" target="_blank" rel="noopener">제 {m["example"]["no"]} 호 질문 원문 ↗</a></td></tr>'
+        for m in sorted(ins.model_stats, key=lambda x: (-x["cites_per_q"], x["name"]))
+    )
+    source_share_svg = svg_hbar_chart(
+        [("같은 출처를 함께 인용", ins.shared_same_pct), ("함께 인용 안 함", ins.noshare_same_pct)],
+        max_value=100, aria_label="같은 출처를 함께 인용한 모델 쌍과 아닌 쌍의 1위 일치율 (%)", label_w=150, bar_w=170,
+    )
+    cite_count_svg = svg_hbar_chart(
+        [("정답을 꼽은 답", ins.cite_correct_per), ("다른 이름을 꼽은 답", ins.cite_wrong_per)],
+        max_value=3, unit="개", aria_label="정답을 꼽은 답과 다른 이름을 꼽은 답의 답변당 평균 인용 수", label_w=150, bar_w=170,
     )
 
     split_rows = "\n".join(_ins_q_row(site, p) for p in split_qs)
@@ -1240,7 +1646,7 @@ def build_insights(site: Site):
   <p class="crumb"><a href="{root}index.html">오늘의 1위</a> › AI 6곳 성향·일치도 리포트</p>
   <p class="eyebrow">데이터 리포트 · {n}개 질문 · AI 6곳 응답 {n * 6}개 · {esc(site.week_label)}</p>
   <h1>AI 6곳은 어떻게 갈리고, 어디서 만나는가</h1>
-  <p class="lede">「오늘의 1위」의 게임 데이터와 <strong>똑같은 GenRank.com API v2 응답</strong>으로 계산한 성향·일치도 리포트입니다. 모델별 단독 1위 지목률, 모델 쌍 간 일치율, 반전 빈도, 인용 출처 유형을 모두 실데이터에서 자동 계산했습니다. 질문 {n}개 · AI 응답 {n * 6}개 · 방법론 v{esc(meta.get('methodology_version', ''))}.</p>
+  <p class="lede">「오늘의 1위」의 게임 데이터와 <strong>똑같은 GenRank.com API v2 응답</strong>으로 계산한 성향·일치도 리포트입니다. 모델별 단독 1위 지목률, 모델 쌍 간 일치율, 반전 빈도, 인용 출처 유형과 <strong>출처 생태계</strong> — 어떤 출처가 답을 갈랐는지 — 를 모두 실데이터에서 자동 계산했습니다. 질문 {n}개 · AI 응답 {n * 6}개 · 방법론 v{esc(meta.get('methodology_version', ''))}. 구매·방문 전 체크리스트는 <a href="{root}report/index.html">소비자 교차확인 리포트</a>에 있습니다.</p>
 
   <section class="reveal-section" id="facts">
     <h3><span class="sec-no">1</span> {n}개 질문 한눈에</h3>
@@ -1264,7 +1670,7 @@ def build_insights(site: Site):
     <div class="table-scroll" tabindex="0" role="region" aria-label="모델별 성향 표 (옆으로 밀어 보기)">
       <table class="ins-table">
         <caption class="sr-only">AI 모델 6곳의 질문 1위 적중·단독 지목·다수와 다른 답·인용 출처 통계</caption>
-        <thead><tr><th scope="col">모델</th><th scope="col">질문 1위 적중</th><th scope="col">단독 1위 지목</th><th scope="col">다수와 다른 답</th><th scope="col">질문당 인용</th><th scope="col">인용 0회 질문</th></tr></thead>
+        <thead><tr><th scope="col">모델</th><th scope="col">질문 1위 적중</th><th scope="col">단독 1위 지목</th><th scope="col">다수와 다른 답</th><th scope="col">질문당 인용</th><th scope="col">인용 0회 질문</th><th scope="col">GenRank 원문</th></tr></thead>
         <tbody>
 {table_rows}
         </tbody>
@@ -1291,14 +1697,37 @@ def build_insights(site: Site):
     <ul class="cite-type-list">
 {cite_type_rows}
     </ul>
-    <h4 class="ins-h4">가장 자주 인용된 도메인 상위 {len(ins.top_domains)}</h4>
+    <h4 class="ins-h4">가장 자주 인용된 도메인 상위 {len(ins.top_domain_info)}</h4>
     <ol class="rank-list">
 {top_domain_rows}
     </ol>
   </section>
 
+  <section class="reveal-section" id="sources">
+    <h3><span class="sec-no">4b</span> 출처 생태계 — 어떤 출처가 답을 갈랐나</h3>
+    <p class="sec-lede">AI 6곳이 근거로 단 출처는 <strong>{ins.cite_total}개(도메인 {ins.cite_domains}개)</strong>이고, 상위 3개 도메인이 전체의 <strong>{ins.top3_domain_share}%</strong>뿐입니다. 가장 많이 인용된 <strong>{esc(ins.top_domain_info[0]['domain'])}</strong>는 {ins.blog_naver_count}회({ins.blog_naver_pct}%)로 {ins.blog_naver_q}/{n} 질문에 나왔고, 두 네이버 AI가 집중 인용합니다. <strong>같은 출처를 함께 인용한 모델 쌍은 같은 이름을 1위로 꼽을 확률이 {ins.shared_same_pct}%({ins.shared_same}/{ins.shared_same + ins.shared_diff}), 함께 인용하지 않은 쌍은 {ins.noshare_same_pct}%({ins.noshare_same}/{ins.noshare_same + ins.noshare_diff})</strong>로 {round(ins.shared_same_pct - ins.noshare_same_pct, 1)}%p 차이입니다. 반면 인용 수가 많은 답이 정답을 더 맞히지는 않았습니다(정답을 꼽은 답은 평균 {ins.cite_correct_per}개, 다른 이름을 꼽은 답은 {ins.cite_wrong_per}개 인용).</p>
+    <figure class="ins-figure">
+      {source_share_svg}
+      <figcaption class="ins-figcap">질문 하나 안에서 두 모델이 <strong>같은 도메인을 함께 인용</strong>한 쌍(45쌍)과 그렇지 않은 쌍(405쌍)의 1위 일치율. 같은 출처를 본 모델끼리 같은 답을 고를 확률이 {round(ins.shared_same_pct - ins.noshare_same_pct, 1)}%p 높습니다.</figcaption>
+    </figure>
+    <figure class="ins-figure">
+      {cite_count_svg}
+      <figcaption class="ins-figcap">질문 1위(정답)를 꼽은 답과 다른 이름을 꼽은 답의 <strong>답변당 평균 인용 출처 수</strong>. {ins.cite_correct_per}개 vs {ins.cite_wrong_per}개로 거의 차이가 없습니다 — 인용이 많다고 정답이 아닙니다.</figcaption>
+    </figure>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="모델별 인용 출처 사용 표 (옆으로 밀어 보기)">
+      <table class="ins-table">
+        <caption class="sr-only">AI 6곳의 인용 출처 개수·출처 없는 답·네이버 블로그 인용·대표 GenRank 원문</caption>
+        <thead><tr><th scope="col">모델</th><th scope="col">인용 출처</th><th scope="col">출처 없는 답</th><th scope="col">네이버 블로그·카페 인용</th><th scope="col">GenRank 원문</th></tr></thead>
+        <tbody>
+{src_model_rows}
+        </tbody>
+      </table>
+    </div>
+    <p class="ins-def"><strong>읽는 법</strong> — 출처 없는 답: 그 모델이 질문 30개에서 인용 출처를 하나도 달지 않은 답변 수. 네이버 블로그·카페 인용: blog.naver.com·m.blog.naver.com·cafe.naver.com을 인용한 횟수(그중 blog.naver.com만 세면 36회 · 22/30 질문). 같은 출처를 함께 인용한 쌍은 두 모델의 인용 도메인 집합에 교집합이 있는 경우입니다. 출처별 원문 링크·질문 원문은 위 「가장 자주 인용된 도메인」 목록의 각 행에 붙였습니다.</p>
+  </section>
+
   <section class="reveal-section" id="split">
-    <h3><span class="sec-no">5</span> 갈림 지수 상위 질문 — 의견이 가장 많이 갈린 {len(split_qs)}개</h3>
+    <h3><span class="sec-no">6</span> 갈림 지수 상위 질문 — 의견이 가장 많이 갈린 {len(split_qs)}개</h3>
     <p class="sec-lede">갈림 지수 50 이상. 6곳의 1위 지목이 5~6갈래로 갈렸거나 한 이름에 쏠리지 않은 질문입니다. 질문이 3~4갈래로 나뉜 질문은 <a href="#reversal">반전 질문 전체</a>에서 볼 수 있습니다.</p>
     <ol class="ins-q-list">
 {split_rows}
@@ -1307,7 +1736,7 @@ def build_insights(site: Site):
   </section>
 
   <section class="reveal-section" id="unanimous">
-    <h3><span class="sec-no">6</span> 만장일치 {len(ins.unanimous)}개 질문 — 6곳이 같은 이름을 꼽았을 때</h3>
+    <h3><span class="sec-no">7</span> 만장일치 {len(ins.unanimous)}개 질문 — 6곳이 같은 이름을 꼽았을 때</h3>
     <ol class="ins-q-list">
 {unani_rows}
     </ol>
@@ -1315,7 +1744,7 @@ def build_insights(site: Site):
   </section>
 
   <section class="reveal-section" id="zero">
-    <h3><span class="sec-no">7</span> AI 6곳 지목 0곳인데 4주 언급 1위 — {len(ins.zero_pick)}개 질문</h3>
+    <h3><span class="sec-no">8</span> AI 6곳 지목 0곳인데 4주 언급 1위 — {len(ins.zero_pick)}개 질문</h3>
     <p class="sec-lede">이번 주 6곳의 1위 지목은 0곳이었지만, 4주간 AI 답변 24개에서 가장 많이 언급되어 GenRank.com 질문 1위로 집계된 이름입니다. 최신 응답과 4주 종합 순위가 가장 크게 어긋난 사례입니다.</p>
     <ol class="ins-q-list">
 {zero_rows}
@@ -1324,7 +1753,7 @@ def build_insights(site: Site):
   </section>
 
   <section class="reveal-section" id="reversal">
-    <h3><span class="sec-no">8</span> 반전 질문 {len(ins.reversals)}개 — 질문 1위 ≠ 카테고리 4주 종합 1위</h3>
+    <h3><span class="sec-no">9</span> 반전 질문 {len(ins.reversals)}개 — 질문 1위 ≠ 카테고리 4주 종합 1위</h3>
     <p class="sec-lede">질문 하나의 1위(최대 24개 답변)와 카테고리 4주 종합 순위(전체 브랜드 합산)의 1위가 다른 질문입니다. {len(ins.reversals)} / {n} 질문입니다.</p>
     <ol class="ins-q-list">
 {rev_rows}
@@ -1337,7 +1766,7 @@ def build_insights(site: Site):
 </article>"""
     html_text = site.page(
         title=f"AI 6곳 성향·일치도 리포트 — 갈림 지수·단독 지목률·모델 쌍 일치율 | 오늘의 1위",
-        description=f"GenRank.com API v2 실데이터 {n}개 질문으로 계산한 AI 6곳 리포트. 질문 1위와 카테고리 4주 종합 1위가 {len(ins.reversals)}/{n} 질문에서 다르고, {len(ins.split3)}/{n} 질문에서 6곳이 3갈래 이상으로 갈렸습니다. 모델별 단독 1위 지목률·모델 쌍 일치율·인용 출처 유형·갈림 지수 상위 질문.",
+        description=f"GenRank.com API v2 실데이터 {n}개 질문으로 계산한 AI 6곳 리포트. 질문 1위와 카테고리 4주 종합 1위가 {len(ins.reversals)}/{n} 질문에서 다르고, {len(ins.split3)}/{n} 질문에서 6곳이 3갈래 이상으로 갈렸습니다. 모델별 단독 1위 지목률·모델 쌍 일치율·인용 출처 생태계·갈림 지수 상위 질문.",
         rel_url="insights/", og_image="assets/og/insights.png", root=root, active="insights",
         date_line=f"AI 6곳 성향·일치도 리포트 · {n}개 질문", main_html=main, body_class="page-insights", page_data={"type": "static", "root": root},
     )
@@ -1360,6 +1789,7 @@ def build_find(site: Site):
                 "L": bool(g.get("is_leader")), "A": is_ans, "R": bool(p.get("is_reversal")),
                 "D": d["di"], "B": d["band"],
                 "u": p["answer"]["url"] if is_ans else "",
+                "gq": p["question"]["url"], "gc": p["category"]["url"],
             })
     for nm in site.entity_index:
         k = norm_key(nm)
@@ -1375,6 +1805,7 @@ def build_find(site: Site):
             "t": p["category"]["top"][0]["name"], "ts": p["category"]["top"][0]["score"],
             "a": p["answer"]["display_name"], "tot": p["category"]["total_brands"],
             "di": d["di"], "rev": bool(p.get("is_reversal")), "u": p["category"]["url"],
+            "qu": p["question"]["url"], "au": p["answer"]["url"],
         })
     suggest = []
     for s in ["유디치과", "배달의민족", "임영웅", "Roblox", "MBTI", "발리", "아이브", "치과", "음악 아티스트", "영화 및 시네마"]:
@@ -1385,7 +1816,7 @@ def build_find(site: Site):
 
     chips = "".join(f'<button class="chip" type="button" data-q="{esc(s)}">{esc(s)}</button>' for s in suggest)
     cat_rows = "".join(
-        f'        <li class="find-cat-row"><span class="find-cat-name"><a href="{root}c/{esc(c["k"])}/index.html">{esc(c["n"])}</a></span><span class="list-sub">{c["no"]}호 「{esc(c["q"])}」 · 질문 1위 {esc(c["a"])} · 카테고리 종합 1위 {esc(c["t"])} {fmt_score(c["ts"])}점 · <a href="{root}d/{c["d"]}/index.html">문제</a></span></li>'
+        f'        <li class="find-cat-row"><span class="find-cat-name"><a href="{root}c/{esc(c["k"])}/index.html">{esc(c["n"])}</a></span><span class="list-sub">{c["no"]}호 「{esc(c["q"])}」 · 질문 1위 {esc(c["a"])} <a class="src-link" href="{esc(c["au"])}" target="_blank" rel="noopener">GenRank 브랜드 ↗</a> · 카테고리 종합 1위 {esc(c["t"])} {fmt_score(c["ts"])}점 <a class="src-link" href="{esc(c["u"])}" target="_blank" rel="noopener">GenRank 카테고리 ↗</a> · <a class="src-link" href="{esc(c["qu"])}" target="_blank" rel="noopener">질문 원문 ↗</a> · <a href="{root}d/{c["d"]}/index.html">문제</a></span></li>'
         for c in cats
     )
     main = f"""<article class="article">
@@ -1518,6 +1949,7 @@ def build_about(site: Site):
       <li>점수는 1번에 맞히면 1,000점, 이후 200점씩 줄어 5번에 맞히면 200점입니다. 모든 기록은 이 브라우저에만 저장되며 서버로 보내지 않습니다.</li>
       <li>정답을 맞히면 AI 6곳의 실제 분포(갈림 지수), 실제 답변, 인용 출처, 카테고리 4주 종합 1위와의 차이가 열리고, 바로 아래 <strong>이어서 하기</strong>에서 GenRank 원문 링크·다음 반전 질문·갈림 심한 질문·만장일치 질문·브랜드 검색으로 한 번에 이동합니다.</li>
       <li>연습 모드에서는 <strong>갈림길 vs 만장일치</strong> — 전체·반전·갈림 심함·만장일치·AI 0곳 지목 — 모드로 골라 풀 수 있습니다.</li>
+      <li>정답 뒤 <strong>구매·방문 전 교차확인 체크리스트</strong>가 열립니다. 4단계 숫자(질문 1위·카테고리 4주 종합 1위·6곳 지목·인용 출처)를 확인하고 <strong>복사·저장</strong>하면 이 브라우저에 남습니다. <a href="{root}report/index.html">소비자 교차확인 리포트</a>에서 30개 질문 전체 표와 <strong>주간 반전 랭킹</strong>을 볼 수 있습니다.</li>
     </ul>
   </section>
 
@@ -1533,7 +1965,7 @@ def build_about(site: Site):
     </ul>
     <p class="list-sub">측정 패널 {len(meta.get('models', []))}곳(가중치):</p>
     <ul class="model-weight-list">{model_rows}</ul>
-    <p class="list-sub">측정 주: {esc(meta.get('week_label', ''))} · 방법론 v{esc(meta.get('methodology_version', ''))} · 응답 생성 {esc((meta.get('generated_at') or '')[:10])} · 정적 스냅샷 {esc((meta.get('built_at') or '')[:10])}. 새 측정 주가 나오면 스크립트를 다시 실행하고 사이트를 다시 빌드합니다.</p>
+    <p class="list-sub">측정 주: {esc(meta.get('week_label', ''))} · 방법론 v{esc(meta.get('methodology_version', ''))} · 응답 생성 {esc((meta.get('generated_at') or '')[:10])} · 정적 스냅샷 {esc((meta.get('built_at') or '')[:10])}. 새 측정 주가 나오면 스크립트를 다시 실행하고 사이트를 다시 빌드합니다. <code>.github/workflows/weekly-refresh.yml</code>은 매주 월요일 0시(KST)에 <code>fetch_data.py</code>(<code>GET /runs?weeks=4</code>로 최신 완료 측정 주 확인) → <code>build_site.py</code>를 자동 실행해 바뀐 것이 있으면 커밋합니다.</p>
   </section>
 
   <section class="reveal-section">
@@ -1590,7 +2022,7 @@ def build_static_files(site: Site):
         lines.append(f"Sitemap: {site.abs_url('sitemap.xml')}")
     site.write("robots.txt", "\n".join(lines) + "\n")
     if site.site_url:
-        urls = ["/", "insights/", "find/", "archive/", "practice/", "about/"]
+        urls = ["/", "report/", "insights/", "find/", "archive/", "practice/", "about/"]
         urls += [f"d/{p['date']}/" for p in site.puzzles]
         urls += [f"q/{p['slug']}/" for p in site.puzzles]
         urls += [f"c/{k}/" for k in site.by_category]
@@ -1714,9 +2146,11 @@ def make_og_images(site: Site) -> int:
     make("about.png", "오늘의 1위 · 소개", "매일 아침, AI 6곳의 오늘의 1위", "규칙 · 데이터 출처 · GenRank.com API v2", "소개")
     make("practice.png", "오늘의 1위 · 연습 모드", "갈림길·만장일치 모드로 연습하기", "오늘의 기록에는 반영되지 않아요", "연습")
     ins = site.insights
+    rev_pct = round(len(ins.reversals) / ins.n * 100) if ins.n else 0
     make("insights.png", "오늘의 1위 · AI 6곳 성향 리포트", f"{len(ins.reversals)}/{ins.n} 반전 · {len(ins.split3)}/{ins.n} 의견 갈림", "단독 지목률 · 모델 쌍 일치율 · 인용 출처 유형", "리포트")
     make("find.png", "오늘의 1위 · 찾아보기", "1,349개 이름·30개 카테고리 검색", "내 관심 브랜드로 AI 언급 반전 찾기", "찾아보기")
-    count += 5
+    make("report.png", "오늘의 1위 · 소비자 교차확인 리포트", f"AI 추천 1개만 믿으면 {rev_pct}%의 반전을 놓친다", "질문 1위 ≠ 카테고리 4주 종합 1위 · 구매·방문 전 체크리스트", "교차확인")
+    count += 6
     return count
 
 
@@ -1737,6 +2171,7 @@ def main():
     build_category_pages(site)
     build_entity_pages(site)
     build_insights(site)
+    build_report(site)
     build_find(site)
     build_archive(site)
     build_practice(site)
@@ -1744,7 +2179,7 @@ def main():
     build_404(site)
     build_static_files(site)
     og_count = 0 if args.skip_og else make_og_images(site)
-    print(f"✓ 정적 사이트 생성 완료: 홈 + 날짜 {len(site.puzzles)} + 질문 {len(site.puzzles)} + 카테고리 {len(site.by_category)} + 브랜드 {len(site.by_entity_slug)} + 인사이트 + 찾아보기 + 아카이브/연습/소개/404")
+    print(f"✓ 정적 사이트 생성 완료: 홈 + 날짜 {len(site.puzzles)} + 질문 {len(site.puzzles)} + 카테고리 {len(site.by_category)} + 브랜드 {len(site.by_entity_slug)} + 교차확인 리포트 + 인사이트 + 찾아보기 + 아카이브/연습/소개/404")
     print(f"  기준일 {today.isoformat()} · site_url={'설정됨 (' + site.site_url + ')' if site.site_url else '비어 있음(canonical/og:image 상대 경로, sitemap 생략)'} · og:image {og_count}장")
 
 

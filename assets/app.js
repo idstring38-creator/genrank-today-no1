@@ -244,7 +244,7 @@
       '<div class="di-result-score"><strong>' + esc(info.di) + '</strong><span>/100</span><em>' + esc(info.band) + '</em></div>' +
       '<ol class="di-dist">' + rows + '</ol>' +
       '</div>' +
-      '<p class="di-note">갈림 지수 = 100 − (가장 많이 지목된 이름에 쏠린 가중치 비율). 0이면 만장일치, 100이면 6곳이 모두 다른 이름을 꼽았습니다. AI 6곳 중 <strong>' + info.top1Answer + '곳</strong>이 이 질문의 1위(정답)를 1위로 꼽았습니다.' + keep + '</p>';
+      '<p class="di-note">갈림 지수 = 100 − (가장 많이 지목된 이름에 쏠린 가중치 비율). 0이면 만장일치, 100이면 6곳이 모두 다른 이름을 꼽았습니다. AI 6곳 중 <strong>' + info.top1Answer + '곳</strong>이 이 질문의 1위(정답)를 1위로 꼽았습니다.' + keep + ((p.links && p.links.question) ? ' <a class="src-link" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">GenRank 질문 원문에서 6곳 답변 보기 ↗</a>' : '') + '</p>';
   }
   function diReasonsHTML(p) {
     var items = (p.models || []).filter(function (m) { return m.status === 'ok'; }).map(function (m) {
@@ -298,6 +298,93 @@
         if (txt) txt.textContent = '조금만 기다려 주세요. 그 전에는 아카이브에서 지난 문제를, 연습 모드에서 무작위 문제를 풀 수 있어요.';
       }
     }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* v3: 소비자 교차확인 — 대안 비교 · 체크리스트 · 저장                  */
+  /* ---------------------------------------------------------------- */
+
+  var CK_KEY = 'genrank-top1-checklists-v1';
+
+  function loadChecklists() {
+    if (!STORAGE_OK) return {};
+    try {
+      var raw = window.localStorage.getItem(CK_KEY);
+      var o = raw ? JSON.parse(raw) : {};
+      return (o && typeof o === 'object') ? o : {};
+    } catch (e) { return {}; }
+  }
+  function saveChecklist(p) {
+    if (!STORAGE_OK) return false;
+    var all = loadChecklists();
+    all[p.slug] = { no: p.no, date: p.date, q: p.question.text, at: new Date().toISOString().slice(0, 10) };
+    try { window.localStorage.setItem(CK_KEY, JSON.stringify(all)); return true; }
+    catch (e) { STORAGE_OK = false; showStorageNote(); return false; }
+  }
+  function buildChecklistText(p) {
+    var ans = p.answer, cat = p.category, ws = p.winner_stats, cr = p.category_rank;
+    var top1 = (cat.top || [])[0] || { name: '-', score: null };
+    var di = computeDi(p);
+    var rankTxt = cr.rank ? (cr.rank + '위(' + fmt1(cr.score) + '점)') : '카테고리 100위 밖';
+    return '[오늘의 1위 · 소비자 교차확인 체크리스트] 제 ' + p.no + ' 호 · ' + p.date_label + '\n' +
+      '질문: ' + p.question.text + '\n' +
+      '1) 질문 1위(4주 언급): ' + ans.display_name + ' · 가중 언급률 ' + fmt1(ws.weighted_pct) + '% (' + ws.mentions + '/' + ws.trials + ' 답변) · GenRank 질문 원문: ' + p.links.question + '\n' +
+      '2) ' + cat.name + ' 카테고리 4주 종합 1위: ' + top1.name + ' ' + fmt1(top1.score) + '점 · GenRank 카테고리: ' + p.links.category + '\n' +
+      '3) 이 질문 1위의 카테고리 순위: ' + rankTxt + ' · 전체 ' + Number(cr.total).toLocaleString() + '개 중 · GenRank 브랜드: ' + p.links.entity + '\n' +
+      '4) AI 6곳 이번 주 1위 지목: ' + p.agreement.top1_answer + '/6곳 · 갈림 지수 ' + di.di + '/100(' + di.band + ') · 인용 출처 ' + ((p.citations || []).length) + '개\n' +
+      '5) 결정 전 확인: 1)과 2)가 같은 이름인지 보고, 다르면 다른 이름도 비교하세요. AI 추천은 품질·판매 순위가 아닙니다.\n' +
+      '출처: GenRank.com · ' + (META.week_label || '') + ' · 방법론 v' + (META.methodology_version || '');
+  }
+
+  function alternativesHTML(p) {
+    var cat = p.category || {};
+    var tops = cat.top || [];
+    var gi = p.guess_index || {};
+    var arr = Object.keys(gi).map(function (k) { return gi[k]; }).filter(function (x) { return x && x.rank; })
+      .sort(function (a, b) { return a.rank - b.rank; }).slice(0, 4);
+    if (!arr.length) return '';
+    function catOf(name) {
+      for (var i = 0; i < tops.length; i++) { if (tops[i].name === name) return tops[i]; }
+      return null;
+    }
+    var rows = arr.map(function (x) {
+      var ct = catOf(x.name);
+      var isAns = x.name === p.answer.display_name;
+      return '<tr><td class="num">' + esc(x.rank) + '</td>' +
+        '<td>' + (isAns ? '<strong>' + esc(x.name) + '</strong>' : esc(x.name)) + (isAns ? ' <span class="tag tag-seal">질문 1위</span>' : '') + '</td>' +
+        '<td class="num">' + fmt1(x.weighted_pct) + '%<br><span class="list-sub">' + esc(x.mentions) + '/' + esc(x.trials) + ' 언급</span></td>' +
+        '<td class="num">' + (ct ? (esc(ct.rank) + '위<br><span class="list-sub">' + fmt1(ct.score) + '점</span>') : '<span class="list-sub">카테고리 상위 10 밖</span>') + '</td>' +
+        '<td><a class="src-link" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">질문 원문 ↗</a>' + (ct ? ' · <a class="src-link" href="' + esc(p.links.category) + '" target="_blank" rel="noopener">카테고리 원문 ↗</a>' : '') + (isAns ? ' · <a class="src-link" href="' + esc(p.links.entity) + '" target="_blank" rel="noopener">브랜드 원문 ↗</a>' : '') + '</td></tr>';
+    }).join('');
+    return '<div class="alt-block" id="alt-compare">' +
+      '<h4 class="ins-h4">대안 비교 — 이 질문에서 6곳이 함께 꼽은 상위 ' + arr.length + '개</h4>' +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="상위 대안 비교 표 (옆으로 밀어 보기)">' +
+      '<table class="ins-table alt-table"><caption class="sr-only">이 질문 상위 4개 이름의 가중 언급률과 카테고리 4주 종합 순위</caption>' +
+      '<thead><tr><th scope="col">질문 순위</th><th scope="col">이름</th><th scope="col">이 질문 가중 언급률</th><th scope="col">' + esc(cat.name || '카테고리') + ' 4주 종합</th><th scope="col">GenRank 원문</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<p class="list-sub">1위만 보지 말고 2~' + arr.length + '위와 카테고리 4주 종합 순위를 함께 비교하세요. 수치는 GenRank.com 질문 페이지 기준입니다.</p>' +
+      '</div>';
+  }
+
+  function crosscheckHTML(p) {
+    var ans = p.answer, cat = p.category, cr = p.category_rank;
+    var top1 = (cat.top || [])[0] || { name: '-', score: null };
+    var di = computeDi(p);
+    var rankTxt = cr.rank ? (cr.rank + '위(' + fmt1(cr.score) + '점)') : '카테고리 100위 밖';
+    var text = buildChecklistText(p);
+    return '<section class="reveal-section crosscheck-section" id="crosscheck" aria-labelledby="crosscheck-title">' +
+      '<h3 id="crosscheck-title"><span class="sec-no">교차확인</span> 구매·방문 전 교차확인 체크리스트</h3>' +
+      '<p class="sec-lede">AI 추천 1개만 믿으면 놓치는 게 있지 않은지, 이 질문의 숫자로 4단계를 확인하고 복사·저장하세요.</p>' +
+      '<ol class="check-steps">' +
+        '<li class="check-step"><span class="check-n">1</span><div><strong>질문 1위(4주 언급)</strong> — <strong>' + esc(ans.display_name) + '</strong> · 가중 언급률 ' + fmt1(p.winner_stats.weighted_pct) + '% (' + p.winner_stats.mentions + '/' + p.winner_stats.trials + ' 답변) <a class="src-link" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a> <a class="src-link" href="' + esc(p.links.entity) + '" target="_blank" rel="noopener">브랜드 원문 ↗</a></div></li>' +
+        '<li class="check-step"><span class="check-n">2</span><div><strong>' + esc(cat.name) + ' 카테고리 4주 종합 1위</strong> — <strong>' + esc(top1.name) + '</strong> ' + fmt1(top1.score) + '점 · 이 질문 1위는 <strong>' + esc(rankTxt) + '</strong> <a class="src-link" href="' + esc(p.links.category) + '" target="_blank" rel="noopener">GenRank 카테고리 순위 원문 ↗</a></div></li>' +
+        '<li class="check-step"><span class="check-n">3</span><div><strong>6곳 지목·인용 출처</strong> — ' + p.agreement.top1_answer + '/6곳이 1위로 지목 · 갈림 지수 ' + di.di + '/100(' + di.band + ') · 인용 출처 ' + ((p.citations || []).length) + '개 <a class="src-link" href="#di-result">분포·이유 보기</a></div></li>' +
+        '<li class="check-step"><span class="check-n">4</span><div><strong>다른 이름과 비교</strong> — 위 대안 비교 표와 <a href="' + ROOT + 'report/index.html#all">교차확인 리포트 전체 표</a>에서 2위·3위와 카테고리 4주 종합 순위를 함께 보세요.</div></li>' +
+      '</ol>' +
+      '<div class="checklist-box"><pre class="checklist-text" id="checklist-text">' + esc(text) + '</pre>' +
+      '<p class="checklist-actions"><button class="btn-secondary" id="checklist-copy" type="button">이 체크리스트 복사·저장</button> <span class="hub-copy-note" id="checklist-copy-note" role="status" aria-live="polite"></span></p></div>' +
+      '<p class="list-sub">복사한 체크리스트는 이 브라우저(localStorage)에 저장되고, <a href="' + ROOT + 'report/index.html#loop">교차확인 리포트</a>에서 다시 볼 수 있습니다. 계정·서버로 보내지 않습니다.</p>' +
+    '</section>';
   }
 
   /* ---------------------------------------------------------------- */
@@ -499,6 +586,12 @@
       cards.push('<a class="hub-btn" href="' + ROOT + 'find/index.html?q=' + encodeURIComponent(cat.name) + '">' +
         '<span><span class="hub-btn-num">3</span>내 관심 카테고리·브랜드 검색</span>' +
         '<span class="hub-btn-sub">「' + esc(cat.name) + '」로 AI 언급 반전 찾아보기 — 1,349개 이름 정적 검색</span></a>');
+      cards.push('<a class="hub-btn" href="' + ROOT + 'report/index.html#checklist">' +
+        '<span><span class="hub-btn-num">4</span>구매·방문 전 교차확인 체크리스트</span>' +
+        '<span class="hub-btn-sub">AI 추천 1개만 믿으면 놓치는 확률 ' + esc((META.reversal_pct != null ? META.reversal_pct : 90)) + '% · 체크리스트 복사·저장</span></a>');
+      cards.push('<a class="hub-btn" href="' + ROOT + 'report/index.html#ranking">' +
+        '<span><span class="hub-btn-num">4</span>주간 반전 랭킹 보기</span>' +
+        '<span class="hub-btn-sub">이번 주 가장 크게 뒤집힌 질문 · GenRank 원문 링크</span></a>');
       cards.push('<div class="hub-copy-row">' +
         '<button class="btn-secondary" id="finding-copy" type="button">오늘의 발견 한 줄 복사</button>' +
         '<button class="btn-secondary" id="hub-share-copy" type="button">결과 공유 텍스트 복사</button>' +
@@ -524,7 +617,7 @@
         }).join(' · ') || '없음';
         return '<li class="model-row">' +
           '<div class="model-head"><span class="model-name">' + esc(m.name) + '</span><span class="model-weight">' + esc(m.provider || '') + ' · 가중치 ' + esc(m.weight_pct) + '%</span>' + badge + '</div>' +
-          '<p class="model-pick">1위 지목 <strong>' + esc(pick.name || '-') + '</strong></p>' +
+          '<p class="model-pick">1위 지목 <strong>' + esc(pick.name || '-') + '</strong> <a class="src-link" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a></p>' +
           '<p class="model-top">답변에 나온 이름: ' + esc(tops) + '</p>' +
           '<p class="model-excerpt">' + esc(m.excerpt || '') + '</p>' +
           '<p class="model-cites">인용 출처: ' + cites + '</p>' +
@@ -555,6 +648,8 @@
 
         hubHTML() +
 
+        crosscheckHTML(p) +
+
         '<section class="reveal-section di-result-section" id="di-result">' +
           '<h3><span class="sec-no">합의도</span> AI 합의도 · 갈림 지수 — 이 질문의 실제 분포</h3>' +
           diResultHTML(p) +
@@ -579,9 +674,10 @@
           '<h4 class="twist-title">' + esc(tw.title) + '</h4>' +
           '<p class="twist-body">' + esc(tw.body) + '</p>' +
           '<dl class="compare">' +
-            '<div><dt>이 질문의 1위</dt><dd>' + esc(ans.display_name) + '</dd><dd class="sub">4주간 AI 답변 ' + ws.trials + '개 중 ' + ws.mentions + '개 언급 · 가중 언급률 ' + fmt1(ws.weighted_pct) + '%</dd></div>' +
-            '<div><dt>' + esc(cat.name) + ' 카테고리 4주 종합 1위</dt><dd>' + esc(top1.name) + ' ' + fmt1(top1.score) + '점</dd><dd class="sub">' + catRankLine + '</dd></div>' +
+            '<div><dt>이 질문의 1위</dt><dd>' + esc(ans.display_name) + ' <a class="src-link" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a></dd><dd class="sub">4주간 AI 답변 ' + ws.trials + '개 중 ' + ws.mentions + '개 언급 · 가중 언급률 ' + fmt1(ws.weighted_pct) + '% <a class="src-link" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">언급 원문 ↗</a></dd></div>' +
+            '<div><dt>' + esc(cat.name) + ' 카테고리 4주 종합 1위</dt><dd>' + esc(top1.name) + ' ' + fmt1(top1.score) + '점 <a class="src-link" href="' + esc(p.links.category) + '" target="_blank" rel="noopener">GenRank 카테고리 원문 ↗</a></dd><dd class="sub">' + catRankLine + ' <a class="src-link" href="' + esc(p.links.category) + '" target="_blank" rel="noopener">순위 원문 ↗</a></dd></div>' +
           '</dl>' +
+          alternativesHTML(p) +
           '<p class="twist-links">' +
             '<a href="' + esc(p.links.question) + '" target="_blank" rel="noopener">GenRank 질문 페이지 ↗</a> · ' +
             '<a href="' + esc(p.links.category) + '" target="_blank" rel="noopener">GenRank ' + esc(cat.name) + ' 카테고리 순위 ↗</a> · ' +
@@ -616,6 +712,11 @@
       if (findingBtn) findingBtn.addEventListener('click', function () { copyText(findingText, $('#hub-copy-note'), '오늘의 발견 한 줄을 복사했어요.'); });
       var hubShare = $('#hub-share-copy');
       if (hubShare) hubShare.addEventListener('click', function () { copyText(shareText, $('#hub-copy-note'), '결과 공유 텍스트를 복사했어요.'); });
+      var ckBtn = $('#checklist-copy');
+      if (ckBtn) ckBtn.addEventListener('click', function () {
+        copyText(buildChecklistText(p), $('#checklist-copy-note'), '교차확인 체크리스트를 복사했어요.');
+        saveChecklist(p);
+      });
     }
 
     function finish(win) {
@@ -944,9 +1045,10 @@
         '<div class="find-head"><span class="find-name"><a href="' + ROOT + 'c/' + encodeURIComponent(c.k) + '/index.html">' + esc(c.n) + '</a></span>' +
         '<span class="find-meta">' + esc(c.p) + ' · 4주 종합 1위 ' + esc(c.t) + ' ' + (c.ts == null ? '-' : Number(c.ts).toFixed(1)) + '점 · 전체 ' + Number(c.tot).toLocaleString() + '개 중</span></div>' +
         '<ul class="find-hits"><li><a href="' + ROOT + 'd/' + c.d + '/index.html">제 ' + c.no + ' 호 「' + esc(c.q) + '」</a>' +
-        '<span class="find-hit-meta">질문 1위 ' + esc(c.a) + ' · 갈림 지수 ' + c.di + ' · ' +
+        '<span class="find-hit-meta">질문 1위 ' + esc(c.a) + (c.au ? ' <a href="' + esc(c.au) + '" target="_blank" rel="noopener">GenRank 브랜드 ↗</a>' : '') + ' · 갈림 지수 ' + c.di + ' · ' +
         (c.rev ? '반전' : '반전 아님') + ' · <a href="' + ROOT + 'q/' + encodeURIComponent(pSlugForDate(c.d)) + '/index.html">해설</a> · ' +
-        '<a href="' + esc(c.u) + '" target="_blank" rel="noopener">GenRank 카테고리 ↗</a></span></li></ul>' +
+        '<a href="' + esc(c.u) + '" target="_blank" rel="noopener">GenRank 카테고리 ↗</a>' +
+        (c.qu ? ' · <a href="' + esc(c.qu) + '" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a>' : '') + '</span></li></ul>' +
       '</li>';
     }
     function pSlugForDate(d) {
@@ -963,6 +1065,8 @@
           (h.R ? ' · 반전' : '') +
           ' · <a href="' + ROOT + 'q/' + encodeURIComponent(h.s) + '/index.html">해설</a>' +
           (h.u ? ' · <a href="' + esc(h.u) + '" target="_blank" rel="noopener">GenRank 브랜드 ↗</a>' : '') +
+          (h.gq ? ' · <a href="' + esc(h.gq) + '" target="_blank" rel="noopener">GenRank 질문 원문 ↗</a>' : '') +
+          (h.gc ? ' · <a href="' + esc(h.gc) + '" target="_blank" rel="noopener">GenRank 카테고리 ↗</a>' : '') +
           '</span></li>';
       }).join('');
       return '<li class="find-item">' +
@@ -1073,6 +1177,66 @@
   }
 
   /* ---------------------------------------------------------------- */
+  /* /report/ — 교차확인 체크리스트 복사·저장                           */
+  /* ---------------------------------------------------------------- */
+
+  function genCopy(text) {
+    return new Promise(function (resolve) {
+      function fallback() {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          var ok = document.execCommand('copy'); ta.remove(); resolve(ok);
+        } catch (e) { resolve(false); }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { resolve(true); }, fallback);
+      else fallback();
+    });
+  }
+
+  function initReport() {
+    var box = $('#saved-box'), note = $('#checklist-note');
+    function renderSaved() {
+      if (!box) return;
+      var all = loadChecklists();
+      var keys = Object.keys(all);
+      if (!keys.length) {
+        box.textContent = '아직 저장한 체크리스트가 없습니다. 아래 표에서 체크리스트 복사를 누르면 여기에 쌓입니다.';
+        return;
+      }
+      keys.sort(function (a, b) { return (all[a].no || 0) - (all[b].no || 0); });
+      box.innerHTML = '<p><strong>내가 저장한 교차확인 체크리스트 ' + keys.length + '개</strong> <button class="btn-secondary btn-small" id="saved-clear" type="button">저장 목록 비우기</button></p><ul class="saved-list">' +
+        keys.map(function (k) {
+          var x = all[k];
+          return '<li>제 ' + esc(x.no) + ' 호 「' + esc(x.q) + '」 <a href="' + ROOT + 'd/' + esc(x.date) + '/index.html">문제</a> · <a href="' + ROOT + 'q/' + encodeURIComponent(k) + '/index.html">해설</a></li>';
+        }).join('') + '</ul>';
+      var clr = $('#saved-clear');
+      if (clr) clr.addEventListener('click', function () {
+        try { window.localStorage.removeItem(CK_KEY); } catch (e) { /* ignore */ }
+        renderSaved();
+      });
+    }
+    renderSaved();
+    document.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.checklist-copy') : null;
+      if (!b) return;
+      var text = b.getAttribute('data-copy') || '';
+      var slug = b.getAttribute('data-slug') || ('q' + (b.getAttribute('data-no') || ''));
+      var no = Number(b.getAttribute('data-no') || 0);
+      genCopy(text).then(function (ok) {
+        if (STORAGE_OK) {
+          var all = loadChecklists();
+          all[slug] = { no: no, date: null, q: (text.split('\n')[1] || '').replace('질문: ', ''), at: new Date().toISOString().slice(0, 10) };
+          try { window.localStorage.setItem(CK_KEY, JSON.stringify(all)); } catch (e) { /* ignore */ }
+        }
+        if (note) note.textContent = ok ? ('제 ' + no + ' 호 체크리스트를 복사했어요 · 내 체크리스트에 저장됨') : ('복사가 막혔어요. 체크리스트 상자를 길게 눌러 직접 복사해 주세요. 제 ' + no + ' 호는 저장했어요.');
+        renderSaved();
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
   /* Boot                                                              */
   /* ---------------------------------------------------------------- */
 
@@ -1086,5 +1250,6 @@
     else if (type === 'archive-list') initArchiveList();
     else if (type === 'about') initAbout();
     else if (type === 'find') initFind();
+    else if (type === 'report') initReport();
   });
 })();
