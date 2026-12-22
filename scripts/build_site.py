@@ -1136,7 +1136,7 @@ def home_return_html(site, today_str: str) -> str:
     return f"""<p class="home-return" id="home-return" aria-label="매일 다시 오는 이유">
   <span class="return-item"><span class="return-k">다음 문제 · 매일 0시</span> <a href="d/{nxt['date']}/index.html">제 {nxt['no']} 호 「{esc(nxt['question']['text'])}」</a> <span id="next-countdown">0시 공개</span></span>
   <span class="return-item"><span class="return-k">내 연속 기록</span> <span id="home-streak">오늘 풀면 연속 1일 시작</span></span>
-  <span class="return-item"><span class="return-k">주간 반전 1위</span> <a href="d/{wr['date']}/index.html">제 {wr['no']} 호</a> · 질문 1위 {esc(wr['answer']['display_name'])}는 카테고리 {rank_txt}(종합 1위 {esc(t1['name'])}) · <a href="report/index.html#ranking">랭킹 →</a></span>
+  <span class="return-item"><span class="return-k">주간 반전 1위</span> <a href="d/{wr['date']}/index.html">제 {wr['no']} 호</a> · 질문 1위 {esc(wr['answer']['display_name'])} → 카테고리 {rank_txt}(종합 1위 {esc(t1['name'])}) · <a href="report/index.html#ranking">랭킹 →</a></span>
 </p>"""
 
 
@@ -1780,7 +1780,7 @@ def build_insights(site: Site):
 
   <section class="reveal-section" id="sources">
     <h3><span class="sec-no">4b</span> 출처 생태계 — 어떤 출처가 답을 갈랐나</h3>
-    <p class="sec-lede">AI 6곳이 근거로 단 출처는 <strong>{ins.cite_total}개(도메인 {ins.cite_domains}개)</strong>이고, 상위 3개 도메인이 전체의 <strong>{ins.top3_domain_share}%</strong>뿐입니다. 가장 많이 인용된 <strong>{esc(ins.top_domain_info[0]['domain'])}</strong>는 {ins.blog_naver_count}회({ins.blog_naver_pct}%)로 {ins.blog_naver_q}/{n} 질문에 나왔고, 두 네이버 AI가 집중 인용합니다. <strong>같은 출처를 함께 인용한 모델 쌍은 같은 이름을 1위로 꼽을 확률이 {ins.shared_same_pct}%({ins.shared_same}/{ins.shared_same + ins.shared_diff}), 함께 인용하지 않은 쌍은 {ins.noshare_same_pct}%({ins.noshare_same}/{ins.noshare_same + ins.noshare_diff})</strong>로 {round(ins.shared_same_pct - ins.noshare_same_pct, 1)}%p 차이입니다. 반면 인용 수가 많은 답이 정답을 더 맞히지는 않았습니다(정답을 꼽은 답은 평균 {ins.cite_correct_per}개, 다른 이름을 꼽은 답은 {ins.cite_wrong_per}개 인용).</p>
+    <p class="sec-lede">AI 6곳이 근거로 단 출처는 <strong>{ins.cite_total}개(도메인 {ins.cite_domains}개)</strong>이고, 상위 3개 도메인이 전체의 <strong>{ins.top3_domain_share}%</strong>뿐입니다. 가장 많이 인용된 도메인 <strong>{esc(ins.top_domain_info[0]['domain'])}</strong> — {ins.blog_naver_count}회({ins.blog_naver_pct}%)로 {ins.blog_naver_q}/{n} 질문에 나왔고, 두 네이버 AI가 집중 인용합니다. <strong>같은 출처를 함께 인용한 모델 쌍은 같은 이름을 1위로 꼽을 확률이 {ins.shared_same_pct}%({ins.shared_same}/{ins.shared_same + ins.shared_diff}), 함께 인용하지 않은 쌍은 {ins.noshare_same_pct}%({ins.noshare_same}/{ins.noshare_same + ins.noshare_diff})</strong>로 {round(ins.shared_same_pct - ins.noshare_same_pct, 1)}%p 차이입니다. 반면 인용 수가 많은 답이 정답을 더 맞히지는 않았습니다(정답을 꼽은 답은 평균 {ins.cite_correct_per}개, 다른 이름을 꼽은 답은 {ins.cite_wrong_per}개 인용).</p>
     <figure class="ins-figure">
       {source_share_svg}
       <figcaption class="ins-figcap">질문 하나 안에서 두 모델이 <strong>같은 도메인을 함께 인용</strong>한 쌍(45쌍)과 그렇지 않은 쌍(405쌍)의 1위 일치율. 같은 출처를 본 모델끼리 같은 답을 고를 확률이 {round(ins.shared_same_pct - ins.noshare_same_pct, 1)}%p 높습니다.</figcaption>
