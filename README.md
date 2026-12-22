@@ -8,6 +8,18 @@
 - 사이트: 정적 HTML/CSS/JS (서버·프레임워크·빌드 도구 없음, GitHub Pages 그대로 배포 가능)
 - 현재 데이터: **2026년 12월 20일 측정 주 · 방법론 v7.2** · **30일치**(2026-12-22 ~ 2027-01-20) · 카테고리 30개 · 질문 30개
 
+### v2 업그레이드 (2026-12-22 예선 심사평 반영)
+
+| 예선 심사평 감점 요인 | v2에서 넣은 것 |
+|---|---|
+| **데이터의 새 쓰임 (+5)** — 첫 화면에는 문제만 보이고 데이터 분석으로 찾은 사실·근거가 안 보임 | 홈 첫 화면에 **「이번 주 30개 질문에서 발견한 반전 팩트」** 스트립(27/30 반전 · 13/30 3갈래 이상 갈림 · 5/30 만장일치 · 4/30 지목 0곳, 모두 첫 HTML에 정적으로 렌더) + 아래 **발견 5카드**(질문 원문·근거 링크) + 새 **`/insights/` AI 6곳 성향·일치도 리포트**(모델별 단독 1위 지목률·질문 1위 적중, 모델 쌍 일치율 15쌍, 인용 출처 유형, SVG 바 차트 3개·갈림 지수 분포 막대) + 홈 아래 **결과 화면 예시**(제 3 호 실데이터로 공개 직후 화면 전체를 첫 HTML에 전시) |
+| **핵심 기능 (+5)** — 결과를 보고 바로 이어서 할 일이 없음 | 정답 공개 직후 **「결과를 보고 바로 이어서 하기」 액션 허브**: ① GenRank 질문·카테고리·브랜드·인용 출처 원문 원클릭 ② 반전 질문 이어 풀기 / 의견이 가장 많이 갈린 질문 풀기 / 만장일치 질문 풀기(안 푼 문제 우선) ③ 관심 카테고리·브랜드로 **`/find/` 정적 검색**(1,349개 이름·30개 카테고리, 오프라인 즉시 동작) ④ **오늘의 발견 한 줄 복사**·결과 공유 텍스트 복사 |
+| **독창성 (+4.2)** — 흔한 일일 추측 게임과 차별점이 약함 | **AI 합의도 & 갈림 지수(Disagreement Index, 0~100)** — `100 × (1 − 최다 지목 이름에 쏠린 가중치 비율)`. 정답 전에는 난이도 예고 게이지, 공개 후에는 6곳의 실제 분포 막대와 모델별 선택 이유 발췌. **갈림길 vs 만장일치 모드**(연습 페이지에서 전체·반전·갈림 심함·만장일치·AI 0곳 지목 5모드로 필터 플레이) |
+| **디자인과 만듦새 (+3.3)** — 휴대전화에 맞춘 배치·반응형 꾸밈이 약함 | 모바일(390×844) 기준 재정비: **하단 고정 4칸 액션바**(오늘·찾아보기·인사이트·아카이브), 모든 버튼·메뉴·칩·입력 터치 타깃 **44px 이상**, 힌트·AI 답변 비교·인용 출처 본문 가독성(14.5~15px/행간 1.6~1.7), SVG 차트·표 반응형(`viewBox`, `.table-scroll`), 모바일 첫 화면에 반전 팩트와 질문이 함께 들어오도록 압축 |
+| **안정성 (+3)** — 빈 결과·느린 응답·오류 안내 없음 | `data-banner` **오류 배너 + 다시 시도 버튼**(실패해도 첫 HTML에 내장된 오늘 문제로 게임·결과·허브 계속 동작), **느린 응답 안내**(2.2초 뒤 "데이터를 불러오는 중이에요"), **검색 0건 빈 결과 카드 + 추천 검색어 칩 + 비슷한 이름**, **localStorage 불가 안내**("이 브라우저에서는 기록이 저장되지 않아요"), 입력 공백·한 글자 유효성 안내 |
+
+- v2 검수: `../app-evidence-v2/` (Playwright **108/108 통과** · 정적 검사 문제 0 · 스크린샷 30장)
+
 ---
 
 ## 1. 무엇을, 누가, 언제, 왜 여는가
@@ -122,7 +134,7 @@ python3 scripts/fetch_data.py --offline
 GENRANK_API_KEY="$(vault 값)" python3 scripts/fetch_data.py            # 온라인 재수집 + puzzles.json
 #    이미 받은 응답은 두고 없는 것만 받으려면:  python3 scripts/fetch_data.py --reuse
 
-# 2) 정적 사이트 생성 (홈·날짜 30·질문 30·카테고리 30·브랜드 30·아카이브·연습·소개·404 + og:image 94장)
+# 2) 정적 사이트 생성 (홈·인사이트·찾아보기·날짜 30·질문 30·카테고리 30·브랜드 30·아카이브·연습·소개·404 + og:image 96장 + data/find-index.json)
 python3 scripts/build_site.py
 #    배포 주소가 정해지면 canonical·og:image 절대 주소와 sitemap.xml 생성을 위해 한 번 더:
 python3 scripts/build_site.py --site-url https://<user>.github.io/<repo>/
@@ -135,7 +147,7 @@ python3 /path/to/qa.py
 ```
 
 - `scripts/fetch_data.py`: `scripts/curation.json`(30일치 문제·날짜·정답 엔터티·확인 증빙) → API에서 응답 수집(`data/raw/`) → `data/puzzles.json` + `data/raw/summary.json`.
-- `scripts/build_site.py`: `data/puzzles.json` + `scripts/site_config.json` → 정적 HTML·`robots.txt`·`sitemap.xml`(사이트 주소가 있을 때)·`og:image`.
+- `scripts/build_site.py`: `data/puzzles.json` + `scripts/site_config.json` → 정적 HTML(127장)·`data/find-index.json`(검색 색인)·`robots.txt`·`sitemap.xml`(사이트 주소가 있을 때, 126 URL)·`og:image`(96장). **갈림 지수·모델 성향·인용 유형 통계는 `puzzles.json` 실데이터에서 빌드 때마다 다시 계산**합니다(별도 수기 숫자 없음).
 - **매주 새 측정 주(일요일)**: `fetch_data.py` → `build_site.py` → 커밋. 사이트는 정적 스냅샷이므로 이 두 명령만 다시 돌리면 전 페이지가 갱신됩니다.
 
 ### GitHub Pages 배포
@@ -151,21 +163,24 @@ python3 /path/to/qa.py
 
 ```
 app/
-├── index.html                 홈 — 오늘의 문제 (기준일 문제를 정적 HTML로 미리 렌더)
-├── d/{YYYY-MM-DD}/index.html  날짜별 문제 (30) — 오늘 날짜면 일일 모드, 지난 날짜면 연습(통계 미반영)
-├── q/{question-slug}/         질문 해설 (30) — 정답·AI 6곳 답변 원문·인용 출처·반전 해설 (검색 노출용 정적 글)
+├── index.html                 홈 — 오늘의 문제 + 반전 팩트 스트립 + 발견 5카드 + 결과 화면 예시 (전부 첫 HTML에 정적 렌더)
+├── insights/index.html        AI 6곳 성향·일치도 리포트 — 모델별 지목률·모델 쌍 일치율·인용 출처 유형·갈림 지수 (SVG 차트)
+├── find/index.html            브랜드·카테고리 찾아보기 — 1,349개 이름·30개 카테고리 정적 검색 (색인 data/find-index.json)
+├── d/{YYYY-MM-DD}/index.html  날짜별 문제 (30) — 오늘 날짜면 일일 모드, 지난 날짜면 연습(통계 미반영); 갈림 지수 예고 게이지 포함
+├── q/{question-slug}/         질문 해설 (30) — 정답·AI 6곳 답변 원문·갈림 지수 분포·인용 출처·반전 해설 (검색 노출용 정적 글)
 ├── c/{category-key}/          카테고리 해설 (30) — 카테고리 4주 종합 상위 10 + 이 카테고리 문제
 ├── e/{entity-slug}/           브랜드 해설 (30) — 질문 1위 기록, 카테고리 순위, 6곳의 1위 지목
 ├── archive/index.html         아카이브 (30일치) — 이 브라우저의 풀이 상태 표시
-├── practice/index.html        연습 모드 — 무작위 문제
+├── practice/index.html        연습 모드 — 갈림길 vs 만장일치 모드 5종 필터(?mode=all|reversal|split|unanimous|zero)
 ├── about/index.html           소개·규칙·데이터·출처·라이선스·기록 지우기
 ├── 404.html
 ├── robots.txt · sitemap.xml · .nojekyll
 ├── assets/
 │   ├── style.css · app.js · favicon.svg
-│   └── og/*.png               페이지별 공유 그림 94장 (질문·카테고리·브랜드·홈·아카이브·소개·연습)
+│   └── og/*.png               페이지별 공유 그림 96장 (질문·카테고리·브랜드·홈·인사이트·찾아보기·아카이브·소개·연습)
 ├── data/
-│   ├── puzzles.json           정적 게임 데이터 (화면은 이것만 읽음)
+│   ├── puzzles.json           정적 게임 데이터 (화면이 읽는 유일한 게임 데이터)
+│   ├── find-index.json        /find/ 검색 색인 (이름 1,349개 × 등장 질문·순위·언급률·갈림 지수, 카테고리 30개)
 │   └── raw/                   API 응답 원문 스냅샷 (meta/, questions/, rankings/, entities/, summary.json)
 └── scripts/
     ├── fetch_data.py          GenRank API v2 → data/raw → data/puzzles.json
@@ -179,7 +194,7 @@ app/
 - **페이지마다 주소가 다릅니다**: 질문 `/q/{slug}/`, 카테고리 `/c/{key}/`, 브랜드 `/e/{slug}/`, 날짜 `/d/{YYYY-MM-DD}/`.
 - **첫 HTML에 내용이 들어 있습니다**: 서버 렌더 링크 없이 정적 HTML로 생성 — 질문 원문, 정답, AI 6곳 답변, 인용 출처, 카테고리 순위가 HTML 소스에 그대로 있습니다. JavaScript가 없어도 해설 페이지를 읽을 수 있습니다.
 - **페이지마다 고유한 `<title>`, `meta description`, `og:image`**(1200×630 PNG, 페이지 내용에 맞춰 생성), `canonical`, `og:url`(사이트 주소 설정 시).
-- `robots.txt`는 전체 허용(`Allow: /`), `noindex`는 404 페이지에만 있습니다. 사이트 주소를 지정하면 `sitemap.xml`에 124개 페이지를 넣습니다.
+- `robots.txt`는 전체 허용(`Allow: /`), `noindex`는 404 페이지에만 있습니다. 사이트 주소를 지정하면 `sitemap.xml`에 126개 페이지를 넣습니다(인사이트·찾아보기 포함).
 - 모든 글꼴·이미지는 자체 호스팅(글꼴은 Google Fonts Noto Serif KR·IBM Plex Sans KR, 실패 시 시스템 한글 글꼴).
 
 ---
@@ -199,6 +214,20 @@ app/
 
 ## 8. 검수 기록
 
+### v2 검수 (2026-12-22) — `../app-evidence-v2/`
+
+- `../app-evidence-v2/qa-results.json` — Playwright(Chromium) 자동 검수 **108/108 통과** · JS 예외 0 · 예기치 않은 실패 요청 0
+  - 데스크톱 1280×860 · 모바일 390×844(DPR 2) 스크린샷 30장(`../app-evidence-v2/*.png`)
+  - 첫 화면 반전 팩트 스트립(4항목, 860px 안에 보임)·질문 노출, 정답 전 갈림 지수 게이지(1호 0) → 정답 후 6곳 분포 100%·모델별 이유 6개
+  - 결과 액션 허브: GenRank 질문·카테고리·브랜드·인용 링크, 반전 질문 이어 풀기(`d/2026-12-23/`), `practice/?mode=split`·`mode=unanimous`, `find/?q=치과`, **발견 한 줄 클립보드 내용**·결과 공유 텍스트 복사, 스트릭·점수 저장, 새로고침 복원
+  - `/insights/`: 핵심 수치 27/30·13/30·5/30·4/30·평균 33.5, SVG 차트 3개, 모델 표 6행, 쌍 일치율 15행, 인용 유형 7개, 갈림 상위 7·만장일치 5·0곳 지목 4·반전 27
+  - `/find/`: 유디치과→1호 히트, 치과→카테고리+이름, zzzz→빈 결과 카드+추천 칩→클릭 시 결과, `?q=임영웅` 딥링크
+  - 연습 모드: `?mode=split` 5회 연속 모두 갈림 지수 ≥50, 만장일치 칩→0, AI 0곳 지목 칩→지목 0곳 질문
+  - 안정성: puzzles.json 차단→오류 배너+다시 시도+내장 문제로 오답·힌트·정답·허브 계속 동작→재시도 후 배너 사라짐 / 3.5초 지연→"불러오는 중" 배너→완료 후 사라짐 / localStorage 차단→"이 브라우저에서는 기록이 저장되지 않아요" 안내+게임 동작 / find 색인 차단→오류 배너+카테고리 30행 유지
+  - 모바일: 가로 넘침 0(홈·결과·인사이트·찾아보기·연습·질문·소개·아카이브·404), 하단 액션바 4칸(≥44px), 터치 타깃 44px 이상(입력·메뉴·칩·허브 버튼·모드 칩), 차트 화면 폭 안
+- `../app-evidence-v2/static-check.txt` — 정적 검사: 127개 HTML title/description/og:image/canonical, 내부 링크 0건 깨짐, v2 첫 HTML 필수 문구·SVG·sitemap 항목 확인, 금지 문자열 0건
+
+### v1 검수 (2026-12-22) — `../app-evidence/`
 - `../app-evidence/qa-results.json` — Playwright(Chromium) 자동 검수 **60/60 통과**
   - 데스크톱 1280×860 · 모바일 390×844(iPhone 크기) 화면 캡처 23장(`../app-evidence/*.png`)
   - 오답 피드백·힌트 4단계·정답/실패 결과·AI 6곳 답변 6행·반전 해설·인용 출처·GenRank 질문/카테고리/브랜드 링크

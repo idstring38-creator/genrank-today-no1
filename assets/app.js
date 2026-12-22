@@ -1,5 +1,6 @@
 /* 오늘의 1위 — 게임 동작 (바닐라 JS, 의존성 없음)
-   정적 HTML로 먼저 그려 둔 화면을 이어받아, 오늘 날짜 문제 선택·입력 판정·힌트·결과·공유·기록을 처리한다. */
+   정적 HTML로 먼저 그려 둔 화면을 이어받아, 오늘 날짜 문제 선택·입력 판정·힌트·결과·공유·기록·
+   갈림 지수 게이지·결과 액션 허브·모드별 연습·찾아보기 검색·오류/느린 응답 안내를 처리한다. */
 (function () {
   'use strict';
 
@@ -11,6 +12,15 @@
   var HINT_TAGS = ['힌트 1 · 초성', '힌트 2 · AI 의견 일치도', '힌트 3 · 언급률·카테고리', '힌트 4 · AI 6곳 답변 패턴'];
   var HINT_LOCKS = ['첫 오답 뒤 열려요', '두 번째 오답 뒤 열려요', '세 번째 오답 뒤 열려요', '네 번째 오답 뒤 열려요'];
   var HINT_KEYS = ['initial', 'agreement', 'stats', 'pattern'];
+  var MODE_TEXT = {
+    all: '전체 질문',
+    reversal: '반전 질문(질문 1위 ≠ 카테고리 4주 종합 1위)',
+    split: '갈림 심한 질문(갈림 지수 50 이상)',
+    unanimous: '만장일치 질문(AI 6곳이 같은 1위)',
+    zero: 'AI 0곳 지목 질문(이번 주 지목 0곳인데 4주 언급 1위)'
+  };
+
+  var STORAGE_OK = true;
 
   function $(sel, el) { return (el || document).querySelector(sel); }
   function $$(sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); }
@@ -43,13 +53,28 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* Local storage                                                     */
+  /* Storage + 안내 (저장소를 쓸 수 없을 때 조용히 죽지 않고 알린다)      */
   /* ---------------------------------------------------------------- */
 
+  function storageTest() {
+    try {
+      var k = '__genrank_probe__';
+      window.localStorage.setItem(k, '1');
+      window.localStorage.removeItem(k);
+      return true;
+    } catch (e) { return false; }
+  }
+  function showStorageNote() {
+    var el = $('#storage-note');
+    if (!el) return;
+    el.hidden = false;
+    el.textContent = '이 브라우저에서는 기록이 저장되지 않아요 (시크릿 모드이거나 저장 공간이 가득 찼어요). 게임은 그대로 할 수 있지만 연속 일수·점수는 남지 않습니다.';
+  }
   function defaultState() {
     return { v: 1, games: {}, stats: { played: 0, wins: 0, streak: 0, maxStreak: 0, totalScore: 0, lastWinDate: null } };
   }
   function loadState() {
+    if (!STORAGE_OK) return defaultState();
     try {
       var raw = window.localStorage.getItem(LS_KEY);
       if (raw) {
@@ -64,7 +89,9 @@
     return defaultState();
   }
   function saveState(st) {
-    try { window.localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ }
+    if (!STORAGE_OK) return;
+    try { window.localStorage.setItem(LS_KEY, JSON.stringify(st)); }
+    catch (e) { STORAGE_OK = false; showStorageNote(); }
   }
 
   function renderHeaderStats() {
@@ -77,13 +104,74 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* Puzzle data loading                                               */
+  /* 데이터 로딩: 느린 응답 · 오류 안내 배너 (재시도 버튼)                */
   /* ---------------------------------------------------------------- */
 
-  function fetchPuzzles() {
-    return fetch(ROOT + 'data/puzzles.json', { cache: 'no-cache' }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
+  function showBanner(kind, text, retryFn) {
+    var el = $('#data-banner');
+    if (!el) return;
+    el.hidden = false;
+    el.className = 'data-banner' + (kind === 'loading' ? ' is-loading' : '');
+    el.innerHTML = '<span class="banner-text">' + text + '</span>' +
+      (retryFn ? '<button class="btn-secondary" type="button" id="banner-retry">다시 시도</button>' : '');
+    if (retryFn) {
+      var b = $('#banner-retry', el);
+      if (b) b.addEventListener('click', function () { hideBanner(); retryFn(); });
+    }
+  }
+  function hideBanner() {
+    var el = $('#data-banner');
+    if (el) { el.hidden = true; el.innerHTML = ''; }
+  }
+
+  function fetchJSON(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = window.setTimeout(function () {
+        if (done) return;
+        done = true;
+        if (ctrl) { try { ctrl.abort(); } catch (e) { /* ignore */ } }
+        reject(new Error('timeout'));
+      }, timeoutMs || 9000);
+      fetch(url, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (data) {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        resolve(data);
+      }).catch(function (err) {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  function showDataError(retryFn, what) {
+    showBanner('error',
+      '<strong>' + (what || '문제 데이터') + '를 불러오지 못했어요.</strong> ' +
+      '첫 화면에 내장된 내용으로 게임은 그대로 진행됩니다. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+      retryFn);
+  }
+
+  function loadPuzzles(retryFn) {
+    var slowTimer = window.setTimeout(function () {
+      showBanner('loading', '<strong>문제 데이터를 불러오는 중이에요.</strong> 연결이 느려지고 있어요. 잠시만 기다려 주세요 — 아래 첫 화면의 문제는 그대로 풀 수 있어요.');
+    }, 2200);
+    return fetchJSON(ROOT + 'data/puzzles.json', 9000).then(function (data) {
+      window.clearTimeout(slowTimer);
+      if (!data || !data.puzzles || !data.puzzles.length) throw new Error('empty');
+      hideBanner();
+      PAGE.entityIndex = (data.meta && data.meta.entity_index) || PAGE.entityIndex;
+      return data;
+    }).catch(function (err) {
+      window.clearTimeout(slowTimer);
+      showDataError(retryFn, '문제 데이터');
+      throw err;
     });
   }
 
@@ -95,6 +183,78 @@
       if (n.length >= 2) out.push({ name: raw[i], n: n });
     }
     return out;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* AI 합의도 · 갈림 지수 (Disagreement Index) — p.models에서 계산      */
+  /* ---------------------------------------------------------------- */
+
+  function diBand(di) {
+    if (di <= 0) return '만장일치';
+    if (di <= 30) return '거의 한목소리';
+    if (di <= 55) return '의견 갈림';
+    return '크게 갈림';
+  }
+  function computeDi(p) {
+    var ok = (p.models || []).filter(function (m) { return m.status === 'ok'; });
+    var tot = 0;
+    ok.forEach(function (m) { tot += Number(m.weight_pct || 0); });
+    if (!tot) return { di: 0, band: '만장일치', distribution: [], top1Answer: (p.agreement && p.agreement.top1_answer) || 0 };
+    var by = {}, order = [];
+    ok.forEach(function (m) {
+      var name = (m.pick && m.pick.name) || '응답 없음';
+      if (!by[name]) { by[name] = { name: name, weight: 0, models: [], isAnswer: false }; order.push(name); }
+      by[name].weight += Number(m.weight_pct || 0);
+      by[name].models.push(m.name);
+      if ((m.pick && m.pick.is_answer) || (p.answer && name === p.answer.display_name)) by[name].isAnswer = true;
+    });
+    var dist = order.map(function (k) { return by[k]; }).sort(function (a, b) {
+      return b.weight - a.weight || (a.name < b.name ? -1 : 1);
+    });
+    dist.forEach(function (d) { d.pct = Math.round(d.weight / tot * 1000) / 10; });
+    var di = Math.round((100 - dist[0].weight / tot * 100) * 10) / 10;
+    return { di: di, band: diBand(di), distribution: dist, top1Answer: (p.agreement && p.agreement.top1_answer) || 0 };
+  }
+  function diGaugeHTML(info) {
+    var di = info.di, band = info.band;
+    var w = Math.max(0, Math.min(100, di));
+    return '<figure class="di-gauge" id="di-gauge" data-di="' + esc(di) + '" data-band="' + esc(band) + '">' +
+      '<figcaption class="di-cap">' +
+        '<span class="di-label">AI 합의도 예고 <span class="di-sep">·</span> 갈림 지수</span>' +
+        '<span class="di-read"><strong class="di-num">' + esc(di) + '</strong><span class="di-of">/100</span><span class="di-band">' + esc(band) + '</span></span>' +
+      '</figcaption>' +
+      '<div class="di-track" role="img" aria-label="갈림 지수 ' + esc(di) + ', ' + esc(band) + '"><span class="di-fill" style="width:' + w + '%"></span><span class="di-tick" aria-hidden="true"></span></div>' +
+      '<p class="di-scale"><span>0 만장일치</span><span>50 반반</span><span>100 여섯 갈래</span></p>' +
+      '<p class="di-hint">AI 6곳의 이번 주 1위가 얼마나 갈렸는지 미리 보여 줍니다. 정답을 맞히면 6곳의 분포와 각자 고른 이유가 열립니다.</p>' +
+    '</figure>';
+  }
+  function diResultHTML(p) {
+    var info = computeDi(p);
+    var rows = info.distribution.map(function (r) {
+      return '<li class="di-dist-row' + (r.isAnswer ? ' is-answer' : '') + '">' +
+        '<span class="di-dist-name">' + esc(r.name) + '</span>' +
+        '<span class="di-dist-bar"><span style="width:' + r.pct + '%"></span></span>' +
+        '<span class="di-dist-pct">' + r.pct + '%</span>' +
+        '<span class="di-dist-models">' + esc(r.models.join(', ')) + '</span></li>';
+    }).join('');
+    var keep = '';
+    if (info.top1Answer === 0) keep = ' <strong>이번 주에는 어느 AI도 이 이름을 1위로 꼽지 않았습니다.</strong>';
+    else if (info.top1Answer === 6) keep = ' <strong>6곳 모두 이 이름을 1위로 꼽았습니다.</strong>';
+    return '<div class="di-result">' +
+      '<div class="di-result-score"><strong>' + esc(info.di) + '</strong><span>/100</span><em>' + esc(info.band) + '</em></div>' +
+      '<ol class="di-dist">' + rows + '</ol>' +
+      '</div>' +
+      '<p class="di-note">갈림 지수 = 100 − (가장 많이 지목된 이름에 쏠린 가중치 비율). 0이면 만장일치, 100이면 6곳이 모두 다른 이름을 꼽았습니다. AI 6곳 중 <strong>' + info.top1Answer + '곳</strong>이 이 질문의 1위(정답)를 1위로 꼽았습니다.' + keep + '</p>';
+  }
+  function diReasonsHTML(p) {
+    var items = (p.models || []).filter(function (m) { return m.status === 'ok'; }).map(function (m) {
+      var ex = String(m.excerpt || '').trim();
+      if (ex.length > 92) ex = ex.slice(0, 90).replace(/\s+$/, '') + '…';
+      var pick = (m.pick && m.pick.name) || '-';
+      return '<li><span class="di-reason-model">' + esc(m.name) + '</span> <span class="di-reason-arrow" aria-hidden="true">→</span> <strong>' + esc(pick) + '</strong>' +
+        '<span class="di-reason-ex">' + esc(ex) + '</span></li>';
+    }).join('');
+    return '<ul class="di-reasons" aria-label="모델별 선택 이유 발췌">' + items + '</ul>';
   }
 
   /* ---------------------------------------------------------------- */
@@ -128,6 +288,8 @@
     var body = $('#game-body'), ended = $('#ended'), resultEl = $('#result');
     if (body) body.hidden = true;
     if (resultEl) resultEl.hidden = true;
+    var diPanel = $('#di-panel');
+    if (diPanel) diPanel.hidden = true;
     if (ended) {
       ended.hidden = false;
       var h = $('h2', ended), txt = $('p', ended);
@@ -158,12 +320,17 @@
     var endedEl = $('#ended');
     var submitBtn = $('#guess-submit');
     var attemptsLeftEl = $('#attempts-left');
+    var diPanel = $('#di-panel');
 
     /* reset + restore */
     resultEl.hidden = true;
     resultEl.innerHTML = '';
     bodyEl.hidden = false;
     endedEl.hidden = true;
+    if (diPanel) {
+      diPanel.hidden = false;
+      diPanel.innerHTML = diGaugeHTML(computeDi(p));
+    }
     input.disabled = false;
     submitBtn.disabled = false;
     input.value = '';
@@ -181,9 +348,6 @@
         score = rec.score || 0;
       }
     }
-
-    var index = {};
-    (PAGE.entityIndex || []).forEach(function (n) { index[norm(n)] = n; });
 
     /* ---------- renderers ---------- */
 
@@ -234,7 +398,7 @@
       return '이 질문의 AI 답변에서는 이 이름이 언급되지 않았습니다.';
     }
 
-    /* ---------- result ---------- */
+    /* ---------- share / copy ---------- */
 
     function buildShareText(win, streak) {
       var sq = guesses.map(function (g) { return g.correct ? '🟩' : '🟨'; }).join('') + '⬜'.repeat(Math.max(0, MAX_TRIES - guesses.length));
@@ -245,6 +409,104 @@
       else line3 = '아쉽게 놓쳤어요';
       var url = window.location.href.split('#')[0];
       return line1 + '\n' + line2 + '\n' + line3 + '\n' + url;
+    }
+
+    function buildFindingText() {
+      var d = computeDi(p);
+      var cat = p.category, ans = p.answer;
+      var top1 = (cat.top || [])[0] || { name: '-' };
+      var splitTxt = d.distribution.length > 1
+        ? ' AI 6곳은 ' + d.distribution.length + '갈래로 갈렸고(갈림 지수 ' + d.di + '), ' + d.top1Answer + '곳만 이 이름을 1위로 꼽았습니다.'
+        : ' AI 6곳 만장일치(갈림 지수 0).';
+      var extra = p.is_reversal ? ' 그런데 ' + cat.name + ' 카테고리 4주 종합 1위는 ' + top1.name + '.' : '';
+      return '오늘의 1위 · 제 ' + p.no + ' 호 「' + p.question.text + '」 — 4주 언급 1위 ' + ans.display_name + '.' + splitTxt + extra + ' 출처: GenRank.com';
+    }
+
+    function copyText(text, noteEl, okMsg) {
+      if (!noteEl) return;
+      noteEl.classList.remove('is-error');
+      function ok() { noteEl.textContent = okMsg; }
+      function fallback() {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var done = document.execCommand('copy');
+          ta.remove();
+          if (done) { ok(); return; }
+        } catch (e) { /* ignore */ }
+        noteEl.classList.add('is-error');
+        noteEl.textContent = '자동 복사가 막혔어요. 위 결과 상자를 길게 눌러 직접 복사해 주세요.';
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok, fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    /* ---------- 결과: 이어서 하기 액션 허브 ---------- */
+
+    function findNextPuzzle(fn) {
+      var idx = PAGE.playIndex || [];
+      var st = loadState();
+      var list = idx.filter(function (x) { return x.slug !== p.slug && fn(x); });
+      if (!list.length) return null;
+      list.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      var unsolved = list.filter(function (x) { var r = st.games[x.date]; return !(r && r.finished); });
+      var after = unsolved.filter(function (x) { return x.date > p.date; });
+      return after[0] || unsolved[0] || list[0];
+    }
+
+    function hubHTML() {
+      var ans = p.answer, cat = p.category;
+      var top1 = (cat.top || [])[0] || { name: '-', score: null };
+      var cite = (p.citations || [])[0];
+      var nRev = findNextPuzzle(function (x) { return x.rev; });
+      var nSplit = findNextPuzzle(function (x) { return x.di >= 50; });
+      var nUni = findNextPuzzle(function (x) { return x.top1 === 6; });
+      var cards = [];
+      cards.push('<a class="hub-btn hub-btn-primary" href="' + esc(p.links.question) + '" target="_blank" rel="noopener">' +
+        '<span><span class="hub-btn-num">1</span>오늘의 1위 vs 종합 1위 근거 열기</span>' +
+        '<span class="hub-btn-sub">GenRank 질문 페이지 ↗ — AI 6곳 답변·인용 출처 원문</span></a>');
+      cards.push('<a class="hub-btn" href="' + esc(p.links.category) + '" target="_blank" rel="noopener">' +
+        '<span><span class="hub-btn-num">1</span>카테고리 4주 종합 순위</span>' +
+        '<span class="hub-btn-sub">GenRank ' + esc(cat.name) + ' 순위 ↗ (종합 1위 ' + esc(top1.name) + ')</span></a>');
+      cards.push('<a class="hub-btn" href="' + esc(p.links.entity) + '" target="_blank" rel="noopener">' +
+        '<span><span class="hub-btn-num">1</span>' + esc(ans.display_name) + ' 브랜드 페이지</span>' +
+        '<span class="hub-btn-sub">GenRank 브랜드 페이지 ↗</span></a>');
+      if (cite) {
+        cards.push('<a class="hub-btn" href="' + esc(cite.url) + '" target="_blank" rel="noopener nofollow">' +
+          '<span><span class="hub-btn-num">1</span>인용 출처 원문 열기</span>' +
+          '<span class="hub-btn-sub">' + esc(cite.domain) + ' ↗</span></a>');
+      }
+      if (nRev) {
+        cards.push('<a class="hub-btn" href="' + ROOT + 'd/' + nRev.date + '/index.html">' +
+          '<span><span class="hub-btn-num">2</span>반전 질문 이어 풀기</span>' +
+          '<span class="hub-btn-sub">제 ' + nRev.no + ' 호 「' + esc(nRev.q) + '」</span></a>');
+      }
+      cards.push('<a class="hub-btn" href="' + ROOT + 'practice/index.html?mode=split">' +
+        '<span><span class="hub-btn-num">2</span>의견이 가장 많이 갈린 질문 풀기</span>' +
+        '<span class="hub-btn-sub">갈림 지수 50 이상 무작위' + (nSplit ? ' · 다음 제 ' + nSplit.no + ' 호' : '') + '</span></a>');
+      cards.push('<a class="hub-btn" href="' + ROOT + 'practice/index.html?mode=unanimous">' +
+        '<span><span class="hub-btn-num">2</span>만장일치 질문 풀기</span>' +
+        '<span class="hub-btn-sub">AI 6곳이 같은 이름을 1위로 꼽은 질문' + (nUni ? ' · 다음 제 ' + nUni.no + ' 호' : '') + '</span></a>');
+      cards.push('<a class="hub-btn" href="' + ROOT + 'find/index.html?q=' + encodeURIComponent(cat.name) + '">' +
+        '<span><span class="hub-btn-num">3</span>내 관심 카테고리·브랜드 검색</span>' +
+        '<span class="hub-btn-sub">「' + esc(cat.name) + '」로 AI 언급 반전 찾아보기 — 1,349개 이름 정적 검색</span></a>');
+      cards.push('<div class="hub-copy-row">' +
+        '<button class="btn-secondary" id="finding-copy" type="button">오늘의 발견 한 줄 복사</button>' +
+        '<button class="btn-secondary" id="hub-share-copy" type="button">결과 공유 텍스트 복사</button>' +
+        '<span class="hub-copy-note" id="hub-copy-note" role="status" aria-live="polite"></span></div>');
+      return '<section class="action-hub" id="action-hub" aria-labelledby="hub-title">' +
+        '<h3 class="action-hub-title" id="hub-title"><span class="sec-no">이어서</span> 결과를 보고 바로 이어서 하기</h3>' +
+        '<div class="hub-grid">' + cards.join('') + '</div>' +
+      '</section>';
     }
 
     function resultHTML(win, streak) {
@@ -291,6 +553,14 @@
           '<p class="result-stats">' + esc(statsLine) + '</p>' +
         '</div>' +
 
+        hubHTML() +
+
+        '<section class="reveal-section di-result-section" id="di-result">' +
+          '<h3><span class="sec-no">합의도</span> AI 합의도 · 갈림 지수 — 이 질문의 실제 분포</h3>' +
+          diResultHTML(p) +
+          diReasonsHTML(p) +
+        '</section>' +
+
         '<div class="share-block">' +
           '<pre class="share-text" id="share-text"></pre>' +
           '<button class="btn-secondary" id="share-copy" type="button">결과 복사</button>' +
@@ -329,44 +599,7 @@
 
         '<p class="result-footnote">' + esc(META.week_label || '') + ' · 방법론 v' + esc(META.methodology_version || '') + ' · ' + esc(META.weighted_note || '') + '</p>' +
         '<p class="result-disclaimer">' + esc(META.disclaimer || '') + ' 출처: <a href="' + esc(META.source_url || 'https://www.genrank.com/ko-kr') + '" target="_blank" rel="noopener">GenRank.com</a></p>' +
-        '<p class="result-next"><a href="' + ROOT + 'index.html">오늘의 문제</a> · <a href="' + ROOT + 'archive/index.html">아카이브</a> · <a href="' + ROOT + 'practice/index.html">연습 모드</a></p>';
-    }
-
-    function copyShare(text) {
-      var shareNote = $('#share-note');
-      if (!shareNote) return;
-      shareNote.classList.remove('is-error');
-      function ok() { shareNote.textContent = '결과와 링크를 복사했어요. 친구에게 붙여 넣어 보세요.'; }
-      function fallback() {
-        try {
-          var ta = document.createElement('textarea');
-          ta.value = text;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.top = '-1000px';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          var done = document.execCommand('copy');
-          ta.remove();
-          if (done) { ok(); return; }
-        } catch (e) { /* ignore */ }
-        shareNote.classList.add('is-error');
-        shareNote.textContent = '자동 복사가 막혔어요. 위 결과 상자를 길게 눌러 직접 복사해 주세요.';
-        var box = $('#share-text');
-        if (box) {
-          var range = document.createRange();
-          range.selectNodeContents(box);
-          var sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(ok, fallback);
-      } else {
-        fallback();
-      }
+        '<p class="result-next"><a href="' + ROOT + 'index.html">오늘의 문제</a> · <a href="' + ROOT + 'insights/index.html">AI 6곳 성향 리포트</a> · <a href="' + ROOT + 'archive/index.html">아카이브</a> · <a href="' + ROOT + 'practice/index.html">연습 모드</a></p>';
     }
 
     function showResult(win) {
@@ -377,7 +610,12 @@
       var shareBox = $('#share-text');
       if (shareBox) shareBox.textContent = shareText;
       var copyBtn = $('#share-copy');
-      if (copyBtn) copyBtn.addEventListener('click', function () { copyShare(shareText); });
+      if (copyBtn) copyBtn.addEventListener('click', function () { copyText(shareText, $('#share-note'), '결과와 링크를 복사했어요. 친구에게 붙여 넣어 보세요.'); });
+      var findingText = buildFindingText();
+      var findingBtn = $('#finding-copy');
+      if (findingBtn) findingBtn.addEventListener('click', function () { copyText(findingText, $('#hub-copy-note'), '오늘의 발견 한 줄을 복사했어요.'); });
+      var hubShare = $('#hub-share-copy');
+      if (hubShare) hubShare.addEventListener('click', function () { copyText(shareText, $('#hub-copy-note'), '결과 공유 텍스트를 복사했어요.'); });
     }
 
     function finish(win) {
@@ -408,6 +646,7 @@
       input.disabled = true;
       submitBtn.disabled = true;
       setNote('');
+      if (diPanel) diPanel.hidden = true;
       showResult(solved);
       renderHeaderStats();
       if (resultEl.scrollIntoView) {
@@ -421,6 +660,7 @@
       var raw = (input.value || '').trim().replace(/\s+/g, ' ');
       if (!raw) { setNote('이름을 입력해 주세요.', true); input.focus(); return; }
       var gn = norm(raw);
+      if (gn.length < 2) { setNote('한 글자로는 찾기 어려워요. 이름을 두 글자 이상 입력해 주세요.', true); input.focus(); return; }
       if (guesses.some(function (g) { return g.norm === gn; })) {
         setNote('이미 시도한 답이에요. 다른 이름을 입력해 주세요.', true);
         input.select();
@@ -530,6 +770,7 @@
       renderHints(4, 0);
       input.disabled = true;
       submitBtn.disabled = true;
+      if (diPanel) diPanel.hidden = true;
       showResult(solved);
       renderHeaderStats();
     } else {
@@ -545,8 +786,7 @@
 
   function bootDaily() {
     var today = kstDate(0);
-    fetchPuzzles().then(function (data) {
-      PAGE.entityIndex = (data.meta && data.meta.entity_index) || PAGE.entityIndex;
+    loadPuzzles(bootDaily).then(function (data) {
       var ps = data.puzzles || [];
       var p = ps.filter(function (x) { return x.date === today; })[0];
       if (p) {
@@ -566,30 +806,65 @@
     if (!p) return;
     var isToday = p.date === kstDate(0);
     initGame(p, { mode: isToday ? 'daily' : 'archive', isDaily: isToday });
-    fetchPuzzles().then(function (data) {
-      PAGE.entityIndex = (data.meta && data.meta.entity_index) || PAGE.entityIndex;
-    }).catch(function () { /* embedded index remains */ });
+    loadPuzzles(bootArchiveDate).then(function () { /* 이 페이지의 문제는 이미 내장되어 있습니다 */ }).catch(function () {});
+  }
+
+  function modeMatch(p, mode) {
+    if (mode === 'all') return true;
+    if (mode === 'reversal') return !!p.is_reversal;
+    var d = computeDi(p);
+    if (mode === 'split') return d.di >= 50;
+    if (mode === 'unanimous') return d.top1Answer === 6;
+    if (mode === 'zero') return d.top1Answer === 0;
+    return true;
+  }
+
+  function getModeFromUrl() {
+    try {
+      var m = new URLSearchParams(window.location.search).get('mode');
+      if (m && Object.prototype.hasOwnProperty.call(MODE_TEXT, m)) return m;
+    } catch (e) { /* ignore */ }
+    return 'all';
   }
 
   function bootPractice() {
     var today = kstDate(0);
-    fetchPuzzles().then(function (data) {
-      PAGE.entityIndex = (data.meta && data.meta.entity_index) || PAGE.entityIndex;
+    loadPuzzles(bootPractice).then(function (data) {
       var ps = data.puzzles || [];
-      var pool = ps.filter(function (x) { return x.date !== today; });
-      if (!pool.length) pool = ps;
+      var state = { mode: getModeFromUrl() };
       var current = null;
+      function syncChips() {
+        $$('.mode-chip').forEach(function (b) {
+          var on = b.getAttribute('data-mode') === state.mode;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      function poolFor(mode) {
+        var base = ps.filter(function (x) { return x.date !== today; });
+        if (!base.length) base = ps;
+        var out = base.filter(function (x) { return modeMatch(x, mode); });
+        return out.length ? out : base;
+      }
       function start() {
+        var pool = poolFor(state.mode);
         var next = pool[Math.floor(Math.random() * pool.length)];
-        if (pool.length > 1 && current && next.slug === current.slug) {
-          next = pool[(pool.indexOf(next) + 1) % pool.length];
-        }
+        if (pool.length > 1 && current && next.slug === current.slug) next = pool[(pool.indexOf(next) + 1) % pool.length];
         current = next;
         applyPuzzleToShell(current, 'practice');
         var noteEl = $('#practice-note');
-        if (noteEl) noteEl.textContent = '제 ' + current.no + ' 호 문제를 연습 중입니다. 연습 기록은 연속 일수와 누적 점수에 반영되지 않아요.';
+        if (noteEl) noteEl.textContent = MODE_TEXT[state.mode] + ' · 제 ' + current.no + ' 호 문제를 연습 중입니다 (' + pool.length + '문제 중 무작위). 연습 기록은 연속 일수와 누적 점수에 반영되지 않아요.';
         initGame(current, { mode: 'practice', isDaily: false });
+        syncChips();
       }
+      $$('.mode-chip').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var m = b.getAttribute('data-mode');
+          if (!m || !Object.prototype.hasOwnProperty.call(MODE_TEXT, m)) return;
+          state.mode = m;
+          start();
+        });
+      });
       start();
       var btn = $('#practice-next');
       if (btn) btn.addEventListener('click', start);
@@ -635,7 +910,174 @@
     });
   }
 
+  /* ---------------------------------------------------------------- */
+  /* 찾아보기 — 1,349개 이름·30개 카테고리 정적 검색                       */
+  /* ---------------------------------------------------------------- */
+
+  function initFind() {
+    var input = $('#find-input'), form = $('#find-form'), results = $('#find-results');
+    var note = $('#find-note'), staticSec = $('#find-static');
+    var index = null, loaded = false, timer = null;
+
+    function hi(text, nq) {
+      var s = String(text || '');
+      if (!nq) return esc(s);
+      var normed = norm(s);
+      var pos = normed.indexOf(nq);
+      if (pos < 0 || normed.length !== s.length) return esc(s);
+      return esc(s.slice(0, pos)) + '<mark>' + esc(s.slice(pos, pos + nq.length)) + '</mark>' + esc(s.slice(pos + nq.length));
+    }
+
+    function emptyCard(q, similar) {
+      var sugg = (index.suggest || []);
+      return '<div class="empty-card" role="status">' +
+        '<p class="empty-title">「' + esc(q) + '」에 해당하는 이름이나 카테고리가 없어요.</p>' +
+        '<p class="empty-body">철자를 확인하거나 더 짧은 낱말로 찾아보세요. 이 사이트에는 30개 질문에 등장한 1,349개 이름과 30개 카테고리만 들어 있습니다.' +
+        (similar.length ? ' 비슷한 이름: ' + similar.map(function (x) { return '<button class="chip" type="button" data-q="' + esc(x.n) + '">' + esc(x.n) + '</button>'; }).join(' ') : '') +
+        '</p>' +
+        '<div class="chips">추천 검색어: ' + sugg.map(function (x) { return '<button class="chip" type="button" data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join(' ') + '</div>' +
+      '</div>';
+    }
+
+    function catItem(c) {
+      return '<li class="find-item">' +
+        '<div class="find-head"><span class="find-name"><a href="' + ROOT + 'c/' + encodeURIComponent(c.k) + '/index.html">' + esc(c.n) + '</a></span>' +
+        '<span class="find-meta">' + esc(c.p) + ' · 4주 종합 1위 ' + esc(c.t) + ' ' + (c.ts == null ? '-' : Number(c.ts).toFixed(1)) + '점 · 전체 ' + Number(c.tot).toLocaleString() + '개 중</span></div>' +
+        '<ul class="find-hits"><li><a href="' + ROOT + 'd/' + c.d + '/index.html">제 ' + c.no + ' 호 「' + esc(c.q) + '」</a>' +
+        '<span class="find-hit-meta">질문 1위 ' + esc(c.a) + ' · 갈림 지수 ' + c.di + ' · ' +
+        (c.rev ? '반전' : '반전 아님') + ' · <a href="' + ROOT + 'q/' + encodeURIComponent(pSlugForDate(c.d)) + '/index.html">해설</a> · ' +
+        '<a href="' + esc(c.u) + '" target="_blank" rel="noopener">GenRank 카테고리 ↗</a></span></li></ul>' +
+      '</li>';
+    }
+    function pSlugForDate(d) {
+      var c = index.categories.filter(function (x) { return x.d === d; })[0];
+      return c ? c.s : '';
+    }
+
+    function entityItem(e, nq) {
+      var hits = (e.h || []).map(function (h) {
+        return '<li><a href="' + ROOT + 'd/' + h.d + '/index.html">제 ' + h.n + ' 호 「' + esc(h.q) + '」</a>' +
+          '<span class="find-hit-meta">' + esc(h.c) + ' · ' + (h.r ? '이 질문 ' + h.r + '위' : '이 질문 밖') +
+          ' · 4주 ' + h.m + '/' + h.t + ' 언급 · 가중 ' + h.p + '%' +
+          (h.L ? ' · 카테고리 4주 종합 1위' : '') + ' · 갈림 지수 ' + h.D + '(' + esc(h.B) + ')' +
+          (h.R ? ' · 반전' : '') +
+          ' · <a href="' + ROOT + 'q/' + encodeURIComponent(h.s) + '/index.html">해설</a>' +
+          (h.u ? ' · <a href="' + esc(h.u) + '" target="_blank" rel="noopener">GenRank 브랜드 ↗</a>' : '') +
+          '</span></li>';
+      }).join('');
+      return '<li class="find-item">' +
+        '<div class="find-head"><span class="find-name">' + hi(e.n, nq) + '</span>' +
+        '<span class="find-meta">' + (e.h.length ? '30개 질문 중 ' + e.h.length + '개 질문에서 언급' : '이 30개 질문에서는 언급되지 않았어요') + '</span></div>' +
+        (hits ? '<ul class="find-hits">' + hits + '</ul>' : '') +
+      '</li>';
+    }
+
+    function run(q) {
+      if (!results) return;
+      q = String(q || '').trim();
+      var nq = norm(q);
+      if (!nq) {
+        results.innerHTML = '';
+        if (note) note.textContent = loaded ? '이름이나 카테고리를 입력하거나 추천 검색어를 눌러 보세요.' : '';
+        if (staticSec) staticSec.hidden = false;
+        return;
+      }
+      if (!loaded) {
+        if (note) note.textContent = '검색 색인을 불러오는 중이에요…';
+        return;
+      }
+      if (staticSec) staticSec.hidden = true;
+      var ent = index.entities.filter(function (e) { return e.k.indexOf(nq) > -1; });
+      ent.sort(function (a, b) {
+        var ae = a.k === nq ? 0 : (a.k.indexOf(nq) === 0 ? 1 : 2);
+        var be = b.k === nq ? 0 : (b.k.indexOf(nq) === 0 ? 1 : 2);
+        if (ae !== be) return ae - be;
+        var ah = a.h.length ? 0 : 1, bh = b.h.length ? 0 : 1;
+        if (ah !== bh) return ah - bh;
+        return a.n.length - b.n.length || a.n.localeCompare(b.n);
+      });
+      var cats = index.categories.filter(function (c) {
+        return norm(c.n).indexOf(nq) > -1 || norm(c.p).indexOf(nq) > -1 || norm(c.q).indexOf(nq) > -1;
+      });
+      var shownEnt = ent.slice(0, 24);
+      if (!ent.length && !cats.length) {
+        var sim = index.entities.filter(function (e) { return e.k.indexOf(nq) > -1 || (nq.length >= 2 && e.k.indexOf(nq.slice(0, 2)) === 0); }).slice(0, 5);
+        results.innerHTML = emptyCard(q, sim);
+        if (note) note.textContent = '검색 결과 0건 — 「' + q + '」';
+        return;
+      }
+      var html = '';
+      if (cats.length) html += '<ul class="find-list">' + cats.slice(0, 6).map(catItem).join('') + '</ul>';
+      if (shownEnt.length) html += '<ul class="find-list">' + shownEnt.map(function (e) { return entityItem(e, nq); }).join('') + '</ul>';
+      results.innerHTML = html;
+      if (note) {
+        note.textContent = '카테고리 ' + cats.length + '개 · 이름 ' + ent.length + '개' +
+          (ent.length > shownEnt.length ? ' (상위 ' + shownEnt.length + '개 표시)' : '') + '를 찾았어요.';
+      }
+    }
+
+    function bindChips() {
+      $$('.chip[data-q]').forEach(function (b) {
+        if (b._genrankBound) return;
+        b._genrankBound = true;
+        b.addEventListener('click', function () {
+          if (input) input.value = b.getAttribute('data-q');
+          run(b.getAttribute('data-q'));
+          window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
+        });
+      });
+    }
+
+    // 이벤트는 색인을 불러오기 전에도 붙여 둔다 (재시도 뒤 한 번만 붙도록 플래그)
+    if (form && !form._genrankBound) {
+      form._genrankBound = true;
+      form.addEventListener('submit', function (ev) { ev.preventDefault(); run(input ? input.value : ''); });
+    }
+    if (input && !input._genrankBound) {
+      input._genrankBound = true;
+      input.addEventListener('input', function () {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () { run(input.value); }, 90);
+      });
+    }
+    document.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.chip[data-q]') : null;
+      if (!b) return;
+      if (input) input.value = b.getAttribute('data-q');
+      run(b.getAttribute('data-q'));
+    });
+
+    var initialQ = '';
+    try { initialQ = new URLSearchParams(window.location.search).get('q') || ''; } catch (e) { /* ignore */ }
+    if (initialQ && input) input.value = initialQ;
+    bindChips();
+
+    function loadIndex() {
+      var slow = window.setTimeout(function () {
+        showBanner('loading', '<strong>검색 색인을 불러오는 중이에요.</strong> 연결이 느려지고 있어요. 아래 카테고리 목록은 지금도 볼 수 있어요.');
+      }, 2200);
+      fetchJSON(ROOT + 'data/find-index.json', 9000).then(function (data) {
+        window.clearTimeout(slow);
+        hideBanner();
+        index = data;
+        loaded = true;
+        run(input ? input.value : '');
+      }).catch(function () {
+        window.clearTimeout(slow);
+        showBanner('error', '<strong>검색 색인을 불러오지 못했어요.</strong> 아래 카테고리 목록은 그대로 볼 수 있고, 연결이 돌아오면 다시 시도해 주세요.', loadIndex);
+        if (note) note.textContent = '검색 색인을 불러오지 못했어요. 다시 시도해 주세요.';
+      });
+    }
+    loadIndex();
+    if (initialQ) run(initialQ);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Boot                                                              */
+  /* ---------------------------------------------------------------- */
+
   document.addEventListener('DOMContentLoaded', function () {
+    if (!storageTest()) { STORAGE_OK = false; showStorageNote(); }
     renderHeaderStats();
     var type = PAGE.type || 'static';
     if (type === 'daily') bootDaily();
@@ -643,5 +1085,6 @@
     else if (type === 'practice') bootPractice();
     else if (type === 'archive-list') initArchiveList();
     else if (type === 'about') initAbout();
+    else if (type === 'find') initFind();
   });
 })();

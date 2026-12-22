@@ -45,12 +45,16 @@
     </div>
     <nav class="nav" aria-label="주요 메뉴">
       <a href="../index.html">오늘의 문제</a>
+      <a href="../insights/index.html">인사이트</a>
+      <a href="../find/index.html">찾아보기</a>
       <a href="../archive/index.html">아카이브</a>
       <a href="../practice/index.html">연습</a>
       <a href="../about/index.html" aria-current="page">소개</a>
       <a class="nav-ext" href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
+<p class="storage-note" id="storage-note" role="status" hidden></p>
+<div class="data-banner" id="data-banner" role="alert" hidden></div>
 <main id="main">
 <article class="article">
   <p class="crumb"><a href="../index.html">오늘의 1위</a> › 소개</p>
@@ -67,9 +71,11 @@
     <h3><span class="sec-no">2</span> 규칙과 점수</h3>
     <ul class="rule-list">
       <li>기회는 <strong>5번</strong>. 이름을 입력하면 정답 여부와 이 질문에서 몇 위였는지 알려 줍니다.</li>
+      <li>문제를 열면 시작 전에 <strong>AI 합의도 예고 · 갈림 지수(0~100)</strong>가 보입니다. AI 6곳의 이번 주 1위가 얼마나 갈렸는지 미리 알려 주는 난이도 표시입니다.</li>
       <li>오답이 나올 때마다 힌트가 하나씩 열립니다: ① 초성·글자 수 ② AI 6곳의 1위 지목 일치도 ③ 카테고리와 4주 가중 언급률 ④ AI 6곳의 이번 주 답변 패턴.</li>
       <li>점수는 1번에 맞히면 1,000점, 이후 200점씩 줄어 5번에 맞히면 200점입니다. 모든 기록은 이 브라우저에만 저장되며 서버로 보내지 않습니다.</li>
-      <li>정답을 맞히면 AI 6곳의 실제 답변, 인용 출처, 카테고리 4주 종합 1위와의 차이, GenRank.com 원문 링크가 열립니다.</li>
+      <li>정답을 맞히면 AI 6곳의 실제 분포(갈림 지수), 실제 답변, 인용 출처, 카테고리 4주 종합 1위와의 차이가 열리고, 바로 아래 <strong>이어서 하기</strong>에서 GenRank 원문 링크·다음 반전 질문·갈림 심한 질문·만장일치 질문·브랜드 검색으로 한 번에 이동합니다.</li>
+      <li>연습 모드에서는 <strong>갈림길 vs 만장일치</strong> — 전체·반전·갈림 심함·만장일치·AI 0곳 지목 — 모드로 골라 풀 수 있습니다.</li>
     </ul>
   </section>
 
@@ -101,8 +107,8 @@
   </section>
 
   <section class="reveal-section">
-    <h3><span class="sec-no">6</span> 내 기록</h3>
-    <p class="list-sub">계정·쿠키·분석 도구가 없습니다. 게임 기록은 이 브라우저의 저장소(localStorage)에만 남습니다.</p>
+    <h3><span class="sec-no">6</span> 내 기록과 문제가 생겼을 때</h3>
+    <p class="list-sub">계정·쿠키·분석 도구가 없습니다. 게임 기록은 이 브라우저의 저장소(localStorage)에만 남습니다. 저장소를 쓸 수 없거나 가득 차면 화면 위에 "이 브라우저에서는 기록이 저장되지 않아요" 안내가 뜨고, 게임은 그대로 진행됩니다. 문제 데이터를 불러오지 못하거나 느려도 재시도 버튼이 있는 안내 배너가 뜨고 첫 화면에 내장된 오늘의 문제로 계속할 수 있습니다. 검색 결과가 없으면 추천 검색어와 함께 빈 결과 안내가 나옵니다.</p>
     <div class="stats-box" id="stats-box">아직 기록이 없습니다.</div>
     <p><button class="btn-secondary" id="reset-stats" type="button">이 브라우저의 기록 지우기</button> <span class="share-note" id="reset-note" role="status"></span></p>
   </section>
@@ -116,14 +122,22 @@
     <p class="footer-meta">2026년 12월 20일 측정 주 · 방법론 v7.2 · 데이터: GenRank.com API v2 · 정적 스냅샷 2026-12-22</p>
     <nav class="footer-nav" aria-label="바닥글 메뉴">
       <a href="../index.html">오늘의 문제</a>
+      <a href="../insights/index.html">AI 6곳 성향 리포트</a>
+      <a href="../find/index.html">브랜드·카테고리 찾아보기</a>
       <a href="../archive/index.html">아카이브</a>
-      <a href="../practice/index.html">연습</a>
+      <a href="../practice/index.html">연습·모드별 풀기</a>
       <a href="../about/index.html">소개와 출처</a>
       <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a>
       <a href="https://www.genrank.com/api/v2/docs.md" target="_blank" rel="noopener">GenRank API v2 문서</a>
     </nav>
   </footer>
 </div>
+<nav class="mobile-bar" aria-label="빠른 이동">
+    <a href="../index.html">오늘</a>
+    <a href="../find/index.html">찾아보기</a>
+    <a href="../insights/index.html">인사이트</a>
+    <a href="../archive/index.html">아카이브</a>
+</nav>
 <script>window.__PAGE__ = {"type":"about","root":"../"};</script>
 <script src="../assets/app.js" defer></script>
 </body>

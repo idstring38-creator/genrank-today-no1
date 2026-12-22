@@ -45,12 +45,16 @@
     </div>
     <nav class="nav" aria-label="주요 메뉴">
       <a href="../../index.html">오늘의 문제</a>
+      <a href="../../insights/index.html">인사이트</a>
+      <a href="../../find/index.html">찾아보기</a>
       <a href="../../archive/index.html" aria-current="page">아카이브</a>
       <a href="../../practice/index.html">연습</a>
       <a href="../../about/index.html">소개</a>
       <a class="nav-ext" href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
+<p class="storage-note" id="storage-note" role="status" hidden></p>
+<div class="data-banner" id="data-banner" role="alert" hidden></div>
 <main id="main">
 <article class="article">
   <p class="crumb"><a href="../../index.html">오늘의 1위</a> › <a href="../../archive/index.html">아카이브</a> › 질문 해설</p>
@@ -64,6 +68,21 @@
     <p class="answer-box-name">임영웅</p>
     <p class="answer-box-meta">4주간 AI 답변 24개 중 19개 언급 · 가중 언급률 73.2% · 이번 주 AI 6곳 중 2곳이 1위로 지목</p>
   </div>
+
+  <section class="reveal-section">
+    <h3><span class="sec-no">0</span> AI 합의도 · 갈림 지수 — 6곳의 실제 분포</h3>
+    <div class="di-result">
+      <div class="di-result-score"><strong>75</strong><span>/100</span><em>크게 갈림</em></div>
+      <ol class="di-dist">
+      <li class="di-dist-row"><span class="di-dist-name">화사</span><span class="di-dist-bar"><span style="width:25%"></span></span><span class="di-dist-pct">25%</span><span class="di-dist-models">GPT-6 Luna</span></li>
+      <li class="di-dist-row"><span class="di-dist-name">리센느</span><span class="di-dist-bar"><span style="width:23%"></span></span><span class="di-dist-pct">23%</span><span class="di-dist-models">네이버 AI 브리핑</span></li>
+      <li class="di-dist-row"><span class="di-dist-name">Bad Bunny</span><span class="di-dist-bar"><span style="width:19%"></span></span><span class="di-dist-pct">19%</span><span class="di-dist-models">Claude Haiku 5.5</span></li>
+      <li class="di-dist-row is-answer"><span class="di-dist-name">임영웅</span><span class="di-dist-bar"><span style="width:17%"></span></span><span class="di-dist-pct">17%</span><span class="di-dist-models">Google AI Overviews, 네이버 AI 탭</span></li>
+      <li class="di-dist-row"><span class="di-dist-name">방탄소년단</span><span class="di-dist-bar"><span style="width:16%"></span></span><span class="di-dist-pct">16%</span><span class="di-dist-models">Gemini 3.5 Flash-Lite</span></li>
+      </ol>
+    </div>
+    <p class="di-note">갈림 지수 = 100 − (가장 많이 지목된 이름에 쏠린 가중치 비율). 0이면 만장일치, 100이면 6곳이 모두 다른 이름을 꼽았습니다. AI 6곳 중 <strong>2곳</strong>이 이 질문의 1위(정답)를 1위로 꼽았습니다.</p>
+  </section>
 
   <section class="reveal-section">
     <h3><span class="sec-no">1</span> AI 6곳은 이렇게 답했습니다</h3>
@@ -165,14 +184,22 @@
     <p class="footer-meta">2026년 12월 20일 측정 주 · 방법론 v7.2 · 데이터: GenRank.com API v2 · 정적 스냅샷 2026-12-22</p>
     <nav class="footer-nav" aria-label="바닥글 메뉴">
       <a href="../../index.html">오늘의 문제</a>
+      <a href="../../insights/index.html">AI 6곳 성향 리포트</a>
+      <a href="../../find/index.html">브랜드·카테고리 찾아보기</a>
       <a href="../../archive/index.html">아카이브</a>
-      <a href="../../practice/index.html">연습</a>
+      <a href="../../practice/index.html">연습·모드별 풀기</a>
       <a href="../../about/index.html">소개와 출처</a>
       <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a>
       <a href="https://www.genrank.com/api/v2/docs.md" target="_blank" rel="noopener">GenRank API v2 문서</a>
     </nav>
   </footer>
 </div>
+<nav class="mobile-bar" aria-label="빠른 이동">
+    <a href="../../index.html">오늘</a>
+    <a href="../../find/index.html">찾아보기</a>
+    <a href="../../insights/index.html">인사이트</a>
+    <a href="../../archive/index.html" aria-current="page">아카이브</a>
+</nav>
 <script src="../../assets/app.js" defer></script>
 </body>
 </html>
